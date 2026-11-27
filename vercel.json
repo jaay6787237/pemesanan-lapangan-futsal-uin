@@ -1,6 +1,7 @@
 {
   "version": 2,
   "framework": null,
+  "installCommand": "true",
   "buildCommand": "true",
   "functions": {
     "api/index.php": {
