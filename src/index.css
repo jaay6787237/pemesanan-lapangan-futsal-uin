@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+  --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --color-uin-green: #146B3A;
+  --color-uin-green-dark: #0D4A28;
+  --color-uin-green-deep: #082E19;
+  --color-uin-green-light: #EAF6EF;
+  --color-uin-gold: #F2D624;
+  --color-uin-gold-hover: #E0C312;
+  --color-uin-black: #0B0F0D;
+  --color-uin-slate: #F6F8F7;
+}
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", sans-serif;
+    background-color: #F6F8F7;
+    color: #0B0F0D;
+    letter-spacing: -0.01em;
+  }
+}
+
+.ticket-cutout-top,
+.ticket-cutout-bottom {
+  position: absolute;
+  left: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #F6F8F7;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.ticket-cutout-top {
+  top: -12px;
+}
+
+.ticket-cutout-bottom {
+  bottom: -12px;
+}
+
+.modal-ticket-cutout .ticket-cutout-top,
+.modal-ticket-cutout .ticket-cutout-bottom {
+  background-color: #FFFFFF;
+}
+
+@keyframes shakeSlot {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-3px); }
+}
+
+.animate-shake {
+  animation: shakeSlot 0.28s ease-in-out;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #pdf-modal,
+  #pdf-modal * {
+    visibility: visible;
+  }
+  #pdf-modal {
+    position: fixed;
+    inset: 0;
+    background: #FFFFFF;
+    padding: 0;
+  }
+  #print-report-area {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+}

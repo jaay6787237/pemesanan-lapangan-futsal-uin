@@ -1,0 +1,646 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  CalendarCheck,
+  CheckCircle2,
+  Clock,
+  Home,
+  MapPin,
+  Menu,
+  Phone,
+  ShieldCheck,
+  Ticket,
+  User,
+  X,
+} from 'lucide-react';
+import {
+  ArenaState,
+  PaymentMethod,
+  ReservationRecord,
+  ValidasiInputException,
+  buildReservationsCsv,
+  createInitialArenaState,
+  executeBooking,
+  executeCancelReservation,
+  formatDateIndo,
+  getShortName,
+  getUserInitials,
+} from './domain/futsalEngine';
+import { AdminView } from './components/AdminView';
+import { BookingView } from './components/BookingView';
+import { CrestLogo } from './components/CrestLogo';
+import { HomeView } from './components/HomeView';
+import {
+  ConfirmCancelModal,
+  ETicketModal,
+  PdfReportModal,
+  ProfileModal,
+} from './components/Modals';
+import { RiwayatView } from './components/RiwayatView';
+
+type ViewKey = 'beranda' | 'booking' | 'riwayat' | 'admin';
+
+interface ToastItem {
+  id: number;
+  title: string;
+  message: string;
+  type: 'success' | 'error' | 'warning';
+}
+
+const STORAGE_KEY = 'futsal_uin_arena_state_v1';
+
+function loadStoredArenaState(): ArenaState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialArenaState();
+    const parsed = JSON.parse(raw) as Partial<ArenaState>;
+    if (
+      parsed &&
+      parsed.currentUser &&
+      Array.isArray(parsed.courts) &&
+      Array.isArray(parsed.equipment) &&
+      Array.isArray(parsed.reservations) &&
+      parsed.bookedSlotsMap &&
+      typeof parsed.bookedSlotsMap === 'object'
+    ) {
+      return parsed as ArenaState;
+    }
+  } catch {
+    // Fallback cleanly to seeded initial state
+  }
+  return createInitialArenaState();
+}
+
+export default function App() {
+  const [arenaState, setArenaState] = useState<ArenaState>(() => loadStoredArenaState());
+  const [currentView, setCurrentView] = useState<ViewKey>('beranda');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(arenaState));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [arenaState]);
+
+  // Booking form state
+  const [bookingCourtId, setBookingCourtId] = useState<number>(1);
+  const [bookingDate, setBookingDate] = useState<string>('2026-11-27');
+  const [selectedSlots, setSelectedSlots] = useState<string[]>(['09:00 - 10:00']);
+  const [gearQty, setGearQty] = useState<Record<number, number>>({ 1: 0, 2: 0, 3: 0 });
+
+  // Modals & Toasts
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [modalTicket, setModalTicket] = useState<ReservationRecord | null>(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [cancelKode, setCancelKode] = useState<string | null>(null);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
+
+  const notify = useCallback(
+    (title: string, message: string, type: 'success' | 'error' | 'warning' = 'success') => {
+      const id = Date.now() + Math.floor(Math.random() * 1000);
+      setToasts((prev) => [...prev, { id, title, message, type }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3800);
+    },
+    []
+  );
+
+  const activeCount = arenaState.reservations.filter((r) => r.statusReservasi === 'aktif').length;
+
+  const navigateTo = (view: ViewKey) => {
+    setCurrentView(view);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateBooking = (courtId?: number, date?: string) => {
+    const nextCourt = courtId ?? bookingCourtId;
+    const nextDate = date ?? bookingDate;
+    const booked = arenaState.bookedSlotsMap[`${nextCourt}_${nextDate}`] ?? [];
+
+    setBookingCourtId(nextCourt);
+    setBookingDate(nextDate);
+    setSelectedSlots((prev) => prev.filter((s) => !booked.includes(s)));
+    navigateTo('booking');
+    if (date) {
+      notify('Jadwal Diperbarui', `Menampilkan slot untuk ${formatDateIndo(date)}.`, 'success');
+    }
+  };
+
+  const handleQuickAddEquipment = (eqId: number) => {
+    const item = arenaState.equipment.find((e) => e.id === eqId);
+    if (!item || item.stok <= 0) return;
+    setGearQty((prev) => ({
+      ...prev,
+      [eqId]: Math.min(item.stok, (prev[eqId] ?? 0) + 1),
+    }));
+    navigateTo('booking');
+    notify(
+      'Perlengkapan Ditambahkan',
+      `${item.nama} ditambahkan ke ringkasan reservasi.`,
+      'success'
+    );
+  };
+
+  const handleChangeBookingCourt = (nextCourtId: number) => {
+    const booked = arenaState.bookedSlotsMap[`${nextCourtId}_${bookingDate}`] ?? [];
+    setBookingCourtId(nextCourtId);
+    setSelectedSlots((prev) => prev.filter((s) => !booked.includes(s)));
+  };
+
+  const handleChangeBookingDate = (nextDate: string) => {
+    const booked = arenaState.bookedSlotsMap[`${bookingCourtId}_${nextDate}`] ?? [];
+    setBookingDate(nextDate);
+    setSelectedSlots((prev) => prev.filter((s) => !booked.includes(s)));
+  };
+
+  const handleToggleSlot = (slot: string) => {
+    setSelectedSlots((prev) =>
+      prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot].sort()
+    );
+  };
+
+  const handleSubmitBooking = (method: PaymentMethod) => {
+    try {
+      const { nextState, reservation } = executeBooking(
+        arenaState,
+        bookingCourtId,
+        bookingDate,
+        selectedSlots,
+        gearQty,
+        method
+      );
+      setArenaState(nextState);
+      setSelectedSlots([]);
+      setGearQty({ 1: 0, 2: 0, 3: 0 });
+      notify(
+        'Reservasi Berhasil!',
+        `Kode Booking ${reservation.kode} telah diterbitkan.`,
+        'success'
+      );
+      setModalTicket(reservation);
+    } catch (err) {
+      if (err instanceof ValidasiInputException) {
+        notify('ValidasiInputException', err.message, 'error');
+      } else if (err instanceof Error) {
+        notify(err.name, err.message, 'error');
+      }
+    }
+  };
+
+  const handleConfirmCancel = (kode: string) => {
+    setArenaState((prev) => executeCancelReservation(prev, kode));
+    setCancelKode(null);
+    notify(
+      'Reservasi Dibatalkan',
+      `Kode #${kode} dibatalkan dan slot jadwal kembali tersedia.`,
+      'warning'
+    );
+  };
+
+  const handleAdminConfirmPayment = (kode: string) => {
+    setArenaState((prev) => ({
+      ...prev,
+      reservations: prev.reservations.map((r) =>
+        r.kode === kode ? { ...r, statusPembayaran: 'lunas' } : r
+      ),
+    }));
+    notify('Pembayaran Dikonfirmasi', `Reservasi #${kode} telah ditandai Lunas.`, 'success');
+  };
+
+  const handleUpdateCourt = (
+    courtId: number,
+    field: 'harga' | 'diskon' | 'perawatan',
+    value: number
+  ) => {
+    const safeVal = Math.max(0, value);
+    setArenaState((prev) => ({
+      ...prev,
+      courts: prev.courts.map((c) => {
+        if (c.id !== courtId) return c;
+        if (field === 'harga') return { ...c, hargaPerJam: safeVal };
+        if (field === 'diskon') return { ...c, diskonPersen: Math.min(50, safeVal) };
+        return { ...c, biayaPerawatan: safeVal };
+      }),
+    }));
+    const courtName = arenaState.courts.find((c) => c.id === courtId)?.nama ?? 'Lapangan';
+    notify('Tarif Diperbarui', `Pengaturan ${courtName} berhasil disimpan.`, 'success');
+  };
+
+  const handleAdjustStock = (eqId: number, delta: number) => {
+    setArenaState((prev) => ({
+      ...prev,
+      equipment: prev.equipment.map((item) =>
+        item.id === eqId ? { ...item, stok: Math.max(0, item.stok + delta) } : item
+      ),
+    }));
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildReservationsCsv(arenaState.reservations);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'laporan-reservasi-futsal-uin-raden-intan.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify(
+      'Export CSV Berhasil',
+      'File laporan-reservasi-futsal-uin-raden-intan.csv telah diunduh.',
+      'success'
+    );
+  };
+
+  const handleSaveProfile = (updated: { nama: string; email: string; noHp: string }) => {
+    setArenaState((prev) => ({
+      ...prev,
+      currentUser: {
+        ...prev.currentUser,
+        ...updated,
+      },
+    }));
+    setProfileModalOpen(false);
+    notify('Profil Diperbarui', `Selamat datang, ${updated.nama}!`, 'success');
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Toast Stack */}
+      <div
+        aria-live="polite"
+        className="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            role="status"
+            className="pointer-events-auto p-4 rounded-2xl border border-slate-200 bg-white shadow-xl flex items-start gap-3"
+          >
+            {toast.type === 'success' && (
+              <div className="w-8 h-8 rounded-xl bg-[#EAF6EF] text-[#146B3A] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            )}
+            {toast.type === 'error' && (
+              <div className="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <AlertOctagon className="w-4 h-4" />
+              </div>
+            )}
+            {toast.type === 'warning' && (
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-extrabold text-[#0B0F0D]">{toast.title}</p>
+              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{toast.message}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 h-16 sm:h-20">
+            <button
+              type="button"
+              onClick={() => navigateTo('beranda')}
+              className="flex items-center gap-2 sm:gap-3 text-left group min-w-0 shrink"
+            >
+              <div className="w-9 h-9 sm:w-11 sm:h-11 shrink-0 transition-transform duration-300 group-hover:scale-105">
+                <CrestLogo />
+              </div>
+              <span className="font-extrabold text-sm sm:text-lg tracking-tight text-[#0B0F0D] truncate">
+                FUTSAL UIN RADEN INTAN
+              </span>
+            </button>
+
+            <nav className="hidden md:flex items-center gap-1.5 bg-slate-100/90 p-1.5 rounded-full border border-slate-200/70">
+              <button
+                type="button"
+                onClick={() => navigateTo('beranda')}
+                className={`px-4 py-2 rounded-full text-sm transition-all whitespace-nowrap shrink-0 ${
+                  currentView === 'beranda'
+                    ? 'bg-[#146B3A] text-white font-semibold shadow-sm'
+                    : 'font-medium text-slate-600 hover:text-[#0B0F0D]'
+                }`}
+              >
+                Beranda
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('booking')}
+                className={`px-4 py-2 rounded-full text-sm transition-all whitespace-nowrap shrink-0 ${
+                  currentView === 'booking'
+                    ? 'bg-[#146B3A] text-white font-semibold shadow-sm'
+                    : 'font-medium text-slate-600 hover:text-[#0B0F0D]'
+                }`}
+              >
+                Cek Jadwal &amp; Booking
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('riwayat')}
+                className={`px-4 py-2 rounded-full text-sm transition-all whitespace-nowrap shrink-0 flex items-center gap-2 ${
+                  currentView === 'riwayat'
+                    ? 'bg-[#146B3A] text-white font-semibold shadow-sm'
+                    : 'font-medium text-slate-600 hover:text-[#0B0F0D]'
+                }`}
+              >
+                <span>Riwayat &amp; E-Ticket</span>
+                <span
+                  data-testid="nav-badge-count"
+                  className="px-2 py-0.5 text-[11px] font-extrabold bg-[#F2D624] text-[#0B0F0D] rounded-full leading-none tabular-nums"
+                >
+                  {activeCount}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('admin')}
+                className={`px-4 py-2 rounded-full text-sm transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                  currentView === 'admin'
+                    ? 'bg-[#0B0F0D] text-[#F2D624] font-bold shadow-sm'
+                    : 'font-medium text-slate-600 hover:text-[#0B0F0D]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Panel Admin</span>
+              </button>
+            </nav>
+
+            <div className="hidden md:flex items-center shrink-0">
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(true)}
+                className="pl-2 pr-4 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white hover:border-[#146B3A] text-[#0B0F0D] transition-all flex items-center gap-2.5 shadow-sm whitespace-nowrap"
+              >
+                <span className="w-7 h-7 rounded-full bg-[#146B3A] text-white text-[11px] font-extrabold flex items-center justify-center">
+                  {getUserInitials(arenaState.currentUser.nama)}
+                </span>
+                <span>{getShortName(arenaState.currentUser.nama)}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 md:hidden">
+              <button
+                type="button"
+                onClick={() => navigateTo('booking')}
+                className="px-3 py-2 rounded-full text-xs font-bold bg-[#F2D624] text-[#0B0F0D] whitespace-nowrap"
+              >
+                Booking
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+                className="p-2.5 rounded-xl text-[#0B0F0D] hover:bg-slate-100 border border-slate-200"
+              >
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <div className="md:hidden bg-white border-t border-slate-200 px-4 pt-3 pb-5 space-y-2 shadow-xl">
+            <button
+              type="button"
+              onClick={() => navigateTo('beranda')}
+              className={`w-full text-left px-4 py-3 rounded-xl text-sm flex items-center gap-3 ${
+                currentView === 'beranda'
+                  ? 'font-semibold bg-[#146B3A] text-white'
+                  : 'font-medium text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <Home className="w-4 h-4" />
+              <span>Beranda</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('booking')}
+              className={`w-full text-left px-4 py-3 rounded-xl text-sm flex items-center gap-3 ${
+                currentView === 'booking'
+                  ? 'font-semibold bg-[#146B3A] text-white'
+                  : 'font-medium text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <CalendarCheck className="w-4 h-4" />
+              <span>Cek Jadwal &amp; Booking</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('riwayat')}
+              className={`w-full text-left px-4 py-3 rounded-xl text-sm flex items-center justify-between ${
+                currentView === 'riwayat'
+                  ? 'font-semibold bg-[#146B3A] text-white'
+                  : 'font-medium text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Ticket className="w-4 h-4" />
+                <span>Riwayat &amp; E-Ticket</span>
+              </span>
+              <span className="px-2 py-0.5 text-xs font-bold bg-[#F2D624] text-[#0B0F0D] rounded-full tabular-nums">
+                {activeCount}
+              </span>
+            </button>
+            <div className="pt-2 border-t border-slate-100 flex gap-2">
+              <button
+                type="button"
+                onClick={() => navigateTo('admin')}
+                className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-[#0B0F0D] text-[#F2D624] flex items-center justify-center gap-1.5"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Panel Admin</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setProfileModalOpen(true);
+                }}
+                className="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold border border-[#146B3A] text-[#146B3A] flex items-center justify-center gap-1.5"
+              >
+                <User className="w-4 h-4" />
+                <span>Akun Penyewa</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-grow">
+        {currentView === 'beranda' && (
+          <HomeView
+            state={arenaState}
+            onNavigateBooking={handleNavigateBooking}
+            onQuickAddEquipment={handleQuickAddEquipment}
+          />
+        )}
+
+        {currentView === 'booking' && (
+          <BookingView
+            state={arenaState}
+            courtId={bookingCourtId}
+            date={bookingDate}
+            selectedSlots={selectedSlots}
+            gearQty={gearQty}
+            onBackHome={() => navigateTo('beranda')}
+            onChangeCourt={handleChangeBookingCourt}
+            onChangeDate={handleChangeBookingDate}
+            onToggleSlot={handleToggleSlot}
+            onChangeGearQty={(id, nextQty) => setGearQty((prev) => ({ ...prev, [id]: nextQty }))}
+            onSubmitBooking={handleSubmitBooking}
+            onNotify={notify}
+          />
+        )}
+
+        {currentView === 'riwayat' && (
+          <RiwayatView
+            state={arenaState}
+            onNavigateBooking={() => navigateTo('booking')}
+            onOpenETicket={(res) => setModalTicket(res)}
+            onPromptCancel={(kode) => setCancelKode(kode)}
+            onOpenProfileModal={() => setProfileModalOpen(true)}
+          />
+        )}
+
+        {currentView === 'admin' && (
+          <AdminView
+            state={arenaState}
+            onConfirmPayment={handleAdminConfirmPayment}
+            onPromptCancel={(kode) => setCancelKode(kode)}
+            onUpdateCourt={handleUpdateCourt}
+            onAdjustStock={handleAdjustStock}
+            onExportCsv={handleExportCsv}
+            onExportPdf={() => setPdfModalOpen(true)}
+          />
+        )}
+      </main>
+
+      {/* Institutional Footer */}
+      <footer className="bg-[#0B0F0D] text-white border-t border-neutral-800 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-neutral-800">
+            <div className="md:col-span-5 space-y-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 shrink-0">
+                  <CrestLogo />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg tracking-tight text-white">
+                    FUTSAL UIN RADEN INTAN
+                  </h3>
+                  <p className="text-xs font-semibold text-[#F2D624]">
+                    Unit Kegiatan &amp; Sarana Olahraga Kampus
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="md:col-span-4 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#F2D624]">
+                Lokasi &amp; Jam Operasional
+              </h4>
+              <div className="space-y-2.5 text-xs sm:text-sm text-slate-300">
+                <p className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#F2D624] shrink-0 mt-0.5" />
+                  <span>
+                    Jl. Letnan Kolonel H. Endro Suratmin, Sukarame, Kec. Sukarame, Kota Bandar
+                    Lampung, Lampung 35131
+                  </span>
+                </p>
+                <p className="flex items-center gap-2.5">
+                  <Clock className="w-4 h-4 text-[#F2D624] shrink-0" />
+                  <span>Setiap Hari: 08:00 - 23:00 WIB</span>
+                </p>
+                <p className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-[#F2D624] shrink-0" />
+                  <span>+62 812-7200-1968 (Admin Arena)</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="md:col-span-3 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#F2D624]">
+                Menu Cepat
+              </h4>
+              <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('beranda')}
+                    className="hover:text-[#F2D624] transition-colors"
+                  >
+                    Beranda &amp; Katalog Lapangan
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('booking')}
+                    className="hover:text-[#F2D624] transition-colors"
+                  >
+                    Cek Jadwal &amp; Booking
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('riwayat')}
+                    className="hover:text-[#F2D624] transition-colors"
+                  >
+                    Riwayat &amp; E-Ticket QR
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('admin')}
+                    className="hover:text-[#F2D624] transition-colors"
+                  >
+                    Dashboard Panel Admin
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <p>&copy; 2026 Futsal UIN Raden Intan Lampung. Seluruh hak cipta dilindungi.</p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modals */}
+      <ETicketModal reservation={modalTicket} onClose={() => setModalTicket(null)} />
+      <ProfileModal
+        key={`${arenaState.currentUser.nama}-${profileModalOpen ? 'open' : 'closed'}`}
+        isOpen={profileModalOpen}
+        user={arenaState.currentUser}
+        onClose={() => setProfileModalOpen(false)}
+        onSave={handleSaveProfile}
+      />
+      <ConfirmCancelModal
+        kodeBooking={cancelKode}
+        onClose={() => setCancelKode(null)}
+        onConfirm={handleConfirmCancel}
+      />
+      <PdfReportModal
+        isOpen={pdfModalOpen}
+        reservations={arenaState.reservations}
+        onClose={() => setPdfModalOpen(false)}
+      />
+    </div>
+  );
+}
