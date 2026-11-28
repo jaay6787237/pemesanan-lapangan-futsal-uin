@@ -1,6 +1,12 @@
 <?php
 
 declare(strict_types=1);
+
+use App\Config\Database;
+
+$dbInstance = Database::getInstance();
+$dbStatusLabel = $dbInstance->getConnectionStatusLabel();
+$isNeonLive = $dbInstance->isNeonConnected();
 ?>
     </main>
 
@@ -36,22 +42,26 @@ declare(strict_types=1);
                     </div>
                 </div>
                 <div class="md:col-span-3 space-y-3">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-uin-gold">Menu Cepat</h4>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-uin-gold">Menu Cepat &amp; Portal</h4>
                     <ul class="space-y-2 text-xs sm:text-sm text-slate-300">
                         <li><a href="/" class="hover:text-uin-gold transition-colors">Beranda &amp; Katalog Lapangan</a></li>
                         <li><a href="/booking" class="hover:text-uin-gold transition-colors">Cek Jadwal &amp; Booking</a></li>
-                        <li><a href="/riwayat" class="hover:text-uin-gold transition-colors">Riwayat &amp; E-Ticket QR</a></li>
-                        <li><a href="/admin" class="hover:text-uin-gold transition-colors">Dashboard Panel Admin</a></li>
+                        <li><a href="/login" class="hover:text-uin-gold transition-colors">Sign In &amp; Daftar Pelanggan</a></li>
+                        <li><a href="/admin/login" class="hover:text-uin-gold transition-colors">Portal Login Administrator</a></li>
                     </ul>
                 </div>
             </div>
-            <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
                 <p>&copy; 2026 Futsal UIN Raden Intan Lampung. Seluruh hak cipta dilindungi.</p>
+                <a href="/api/db-status" class="inline-flex items-center gap-2 font-medium <?= $isNeonLive ? 'text-emerald-400 hover:text-emerald-300' : 'text-amber-300 hover:text-amber-200' ?> transition-colors">
+                    <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                    <span><?= htmlspecialchars($dbStatusLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                </a>
             </div>
         </div>
     </footer>
 
-    <!-- Auth Modal -->
+    <!-- Auth Profile Modal -->
     <div id="auth-modal" class="fixed inset-0 z-50 hidden bg-uin-black/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
             <div class="bg-uin-black px-6 py-5 text-white flex items-center justify-between">

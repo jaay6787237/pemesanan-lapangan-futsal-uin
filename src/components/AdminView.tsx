@@ -4,12 +4,14 @@ import {
   CalendarCheck,
   FileSpreadsheet,
   FileText,
+  LogOut,
   PackageCheck,
   Search,
   Wallet,
 } from 'lucide-react';
 import {
   ArenaState,
+  AuthSession,
   calculateAdminKpis,
   formatDateIndo,
   formatRupiah,
@@ -17,6 +19,7 @@ import {
 
 interface AdminViewProps {
   state: ArenaState;
+  authSession: AuthSession;
   onConfirmPayment: (kode: string) => void;
   onPromptCancel: (kode: string) => void;
   onUpdateCourt: (
@@ -27,18 +30,21 @@ interface AdminViewProps {
   onAdjustStock: (eqId: number, delta: number) => void;
   onExportCsv: () => void;
   onExportPdf: () => void;
+  onLogout: () => void;
 }
 
 export function AdminView({
   state,
+  authSession,
   onConfirmPayment,
   onPromptCancel,
   onUpdateCourt,
   onAdjustStock,
   onExportCsv,
   onExportPdf,
+  onLogout,
 }: AdminViewProps) {
-  const [activeTab, setActiveTab] = useState<'reservasi' | 'lapangan' | 'perlengkapan'>('reservasi');
+  const [activeTab, setActiveTab] = useState<'reservasi' | 'pengguna' | 'lapangan' | 'perlengkapan'>('reservasi');
   const [searchQuery, setSearchQuery] = useState('');
   const [courtFilter, setCourtFilter] = useState<'all' | 'vinyl' | 'sintetis'>('all');
 
@@ -60,11 +66,15 @@ export function AdminView({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#F2D624] mb-1">
-                Administrator · Manajemen Arena &amp; Laporan
+                Administrator · {authSession.hakAkses ?? 'Super Admin Arena'}
               </p>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Dashboard Admin &amp; Manajemen Arena
               </h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                Masuk sebagai <strong className="text-white">{authSession.nama}</strong> (
+                <span className="font-mono text-[#F2D624]">@{authSession.username}</span>)
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -83,6 +93,14 @@ export function AdminView({
               >
                 <FileText className="w-4 h-4 text-[#F2D624]" />
                 <span>Export PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 whitespace-nowrap"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Keluar / Logout</span>
               </button>
             </div>
           </div>
@@ -163,6 +181,7 @@ export function AdminView({
             {(
               [
                 { key: 'reservasi', label: 'Data Reservasi & Pembayaran' },
+                { key: 'pengguna', label: `Pengguna Terdaftar (${state.accounts.length})` },
                 { key: 'lapangan', label: 'Kelola Lapangan & Tarif' },
                 { key: 'perlengkapan', label: 'Kelola Stok Perlengkapan' },
               ] as const
@@ -290,6 +309,71 @@ export function AdminView({
                               Hapus
                             </button>
                           )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'pengguna' && (
+            <div className="p-6">
+              <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-base text-[#0B0F0D]">
+                    Daftar Pengguna Terdaftar (Tabel akun)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Seluruh akun pelanggan dan administrator yang terdaftar dalam sistem.
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-[#146B3A]">
+                  Database: Neon PostgreSQL Terhubung
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="py-3.5 px-4">ID</th>
+                      <th className="py-3.5 px-4">Nama Lengkap</th>
+                      <th className="py-3.5 px-4">Username</th>
+                      <th className="py-3.5 px-4">Email</th>
+                      <th className="py-3.5 px-4">No. WhatsApp</th>
+                      <th className="py-3.5 px-4">Peran</th>
+                      <th className="py-3.5 px-4">Terdaftar</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {state.accounts.map((acc) => (
+                      <tr key={acc.id} className="hover:bg-slate-50">
+                        <td className="py-3.5 px-4 font-mono text-xs font-bold text-slate-500 tabular-nums">
+                          #{acc.id}
+                        </td>
+                        <td className="py-3.5 px-4 font-bold text-[#0B0F0D]">{acc.nama}</td>
+                        <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#146B3A]">
+                          @{acc.username}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-600">{acc.email}</td>
+                        <td className="py-3.5 px-4 text-xs font-mono text-slate-600">
+                          {acc.noHp}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                              acc.role === 'admin'
+                                ? 'bg-[#0B0F0D] text-[#F2D624]'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {acc.role === 'admin' ? 'Administrator' : 'Pelanggan'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums">
+                          {acc.createdAt}
                         </td>
                       </tr>
                     ))}

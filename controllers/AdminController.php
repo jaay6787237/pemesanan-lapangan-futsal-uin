@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\SessionManager;
 use App\Exceptions\ValidasiInputException;
 use App\Interfaces\ExportableInterface;
 use App\Models\Admin;
 use App\Models\Lapangan;
 use App\Models\Pembayaran;
-use App\Models\Penyewa;
 use App\Models\Perlengkapan;
 use App\Models\Reservasi;
 
@@ -17,7 +17,7 @@ final class AdminController implements ExportableInterface
 {
     public function index(): void
     {
-        $activeUser = (new Penyewa())->getActivePenyewa();
+        $activeUser = SessionManager::requireRole('admin', '/admin/login');
         $reservations = (new Reservasi())->getAllDetailed();
         $courts = Lapangan::getAllEntities();
         $equipment = (new Perlengkapan())->findAll('id_perlengkapan ASC');
@@ -39,8 +39,22 @@ final class AdminController implements ExportableInterface
         require dirname(__DIR__) . '/views/layouts/footer.php';
     }
 
+    private function guardAdminApi(): bool
+    {
+        if (!SessionManager::hasRole('admin')) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['ok' => false, 'message' => 'Akses ditolak: Silakan masuk sebagai Administrator.']);
+            return false;
+        }
+        return true;
+    }
+
     public function confirmPayment(): void
     {
+        if (!$this->guardAdminApi()) {
+            return;
+        }
         header('Content-Type: application/json; charset=UTF-8');
         $raw = file_get_contents('php://input');
         $payload = is_string($raw) && $raw !== '' ? json_decode($raw, true) : $_POST;
@@ -62,6 +76,9 @@ final class AdminController implements ExportableInterface
 
     public function updateCourt(): void
     {
+        if (!$this->guardAdminApi()) {
+            return;
+        }
         header('Content-Type: application/json; charset=UTF-8');
         try {
             $raw = file_get_contents('php://input');
@@ -81,6 +98,9 @@ final class AdminController implements ExportableInterface
 
     public function adjustStock(): void
     {
+        if (!$this->guardAdminApi()) {
+            return;
+        }
         header('Content-Type: application/json; charset=UTF-8');
         $raw = file_get_contents('php://input');
         $payload = is_string($raw) && $raw !== '' ? json_decode($raw, true) : $_POST;
@@ -94,6 +114,7 @@ final class AdminController implements ExportableInterface
 
     public function exportCsvAction(): void
     {
+        SessionManager::requireRole('admin', '/admin/login');
         $csv = $this->exportToCSV();
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="laporan-reservasi-futsal-uin-raden-intan.csv"');
@@ -102,6 +123,7 @@ final class AdminController implements ExportableInterface
 
     public function exportPdfAction(): void
     {
+        SessionManager::requireRole('admin', '/admin/login');
         header('Content-Type: text/html; charset=UTF-8');
         echo $this->exportToPDF();
     }

@@ -7,7 +7,7 @@
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.7.3",
-      "includeFiles": "{config/**,core/**,interfaces/**,exceptions/**,models/**,controllers/**,views/**,public/**,database/**}"
+      "includeFiles": "{config/**,core/**,interfaces/**,exceptions/**,models/**,controllers/**,views/**,public/**,database/**,neon/**}"
     }
   },
   "routes": [

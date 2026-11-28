@@ -19,10 +19,18 @@ export class ValidasiInputException extends Error {
   }
 }
 
+export class AutentikasiException extends Error {
+  constructor(message = 'Username atau kata sandi tidak sesuai.') {
+    super(message);
+    this.name = 'AutentikasiException';
+  }
+}
+
 export type CourtType = 'vinyl' | 'sintetis';
 export type PaymentStatus = 'lunas' | 'pending' | 'gagal';
 export type ReservationStatus = 'aktif' | 'selesai' | 'batal';
 export type PaymentMethod = 'QRIS Instan' | 'Transfer Bank' | 'Tunai di Lokasi';
+export type AccountRole = 'admin' | 'penyewa';
 
 export interface CourtConfig {
   id: number;
@@ -75,8 +83,34 @@ export interface UserProfile {
   noHp: string;
 }
 
+export interface UserAccount {
+  id: number;
+  nama: string;
+  username: string;
+  email: string;
+  noHp: string;
+  passwordDigest: string;
+  role: AccountRole;
+  hakAkses: string | null;
+  createdAt: string;
+}
+
+export interface AuthSession {
+  idAkun: number;
+  nama: string;
+  username: string;
+  email: string;
+  noHp: string;
+  role: AccountRole;
+  hakAkses: string | null;
+  rememberMe: boolean;
+  loggedInAt: string;
+}
+
 export interface ArenaState {
   currentUser: UserProfile;
+  accounts: UserAccount[];
+  authSession: AuthSession | null;
   courts: CourtConfig[];
   equipment: EquipmentItem[];
   bookedSlotsMap: Record<string, string[]>;
@@ -107,6 +141,71 @@ export const UPCOMING_DATES: readonly { date: string; dayName: string; label: st
   { date: '2026-11-30', dayName: 'Senin', label: '30 Nov' },
   { date: '2026-12-01', dayName: 'Selasa', label: '01 Des' },
 ];
+
+export function hashPasswordDigest(rawPassword: string): string {
+  const salted = `futsal-uin-raden-intan::${rawPassword}::2026`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < salted.length; i++) {
+    const c = salted.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = (Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0);
+  }
+  return `uin26_${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export function evaluatePasswordStrength(password: string): {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: string;
+  colorClass: string;
+  widthClass: string;
+} {
+  if (!password) {
+    return {
+      score: 0,
+      label: 'Kekuatan kata sandi: Belum diisi',
+      colorClass: 'text-slate-500',
+      widthClass: 'w-0 bg-slate-300',
+    };
+  }
+  let score = 0;
+  if (password.length >= 8) score++;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
+  if (/[0-9]/.test(password)) score++;
+  if (/[^A-Za-z0-9]/.test(password)) score++;
+
+  if (score <= 1) {
+    return {
+      score: 1,
+      label: 'Kekuatan kata sandi: Lemah (gunakan min. 8 karakter)',
+      colorClass: 'text-red-600 font-semibold',
+      widthClass: 'w-1/4 bg-red-500',
+    };
+  }
+  if (score === 2) {
+    return {
+      score: 2,
+      label: 'Kekuatan kata sandi: Cukup (tambahkan huruf besar atau angka)',
+      colorClass: 'text-amber-700 font-semibold',
+      widthClass: 'w-2/4 bg-amber-500',
+    };
+  }
+  if (score === 3) {
+    return {
+      score: 3,
+      label: 'Kekuatan kata sandi: Kuat',
+      colorClass: 'text-emerald-700 font-semibold',
+      widthClass: 'w-3/4 bg-emerald-500',
+    };
+  }
+  return {
+    score: 4,
+    label: 'Kekuatan kata sandi: Sangat Kuat',
+    colorClass: 'text-[#146B3A] font-bold',
+    widthClass: 'w-full bg-[#146B3A]',
+  };
+}
 
 export function formatRupiah(amount: number): string {
   return 'Rp ' + Math.round(amount || 0).toLocaleString('id-ID');
@@ -215,6 +314,33 @@ export function assertEquipmentStock(item: EquipmentItem, nextQty: number): void
   }
 }
 
+export function createSeededAccounts(): UserAccount[] {
+  return [
+    {
+      id: 1,
+      nama: 'Admin Arena UIN',
+      username: 'admin_uin',
+      email: 'admin@futsal-uin.ac.id',
+      noHp: '0812-7200-1968',
+      passwordDigest: hashPasswordDigest('AdminUIN2026!'),
+      role: 'admin',
+      hakAkses: 'Super Admin Arena',
+      createdAt: '2026-11-20 08:00',
+    },
+    {
+      id: 101,
+      nama: 'Sohib Maulana Jaya',
+      username: 'sohib_futsal',
+      email: 'sohib.maulana@radenintan.ac.id',
+      noHp: '0812-7890-4412',
+      passwordDigest: hashPasswordDigest('Pelanggan2026!'),
+      role: 'penyewa',
+      hakAkses: null,
+      createdAt: '2026-11-21 09:30',
+    },
+  ];
+}
+
 export function createInitialArenaState(): ArenaState {
   return {
     currentUser: {
@@ -223,6 +349,8 @@ export function createInitialArenaState(): ArenaState {
       email: 'sohib.maulana@radenintan.ac.id',
       noHp: '0812-7890-4412',
     },
+    accounts: createSeededAccounts(),
+    authSession: null,
     courts: [
       {
         id: 1,
@@ -329,6 +457,226 @@ export function createInitialArenaState(): ArenaState {
   };
 }
 
+export function migrateArenaState(raw: Partial<ArenaState>): ArenaState {
+  const base = createInitialArenaState();
+  return {
+    currentUser: raw.currentUser ?? base.currentUser,
+    accounts: Array.isArray(raw.accounts) && raw.accounts.length > 0 ? raw.accounts : base.accounts,
+    authSession: raw.authSession ?? null,
+    courts: Array.isArray(raw.courts) ? raw.courts : base.courts,
+    equipment: Array.isArray(raw.equipment) ? raw.equipment : base.equipment,
+    bookedSlotsMap: raw.bookedSlotsMap && typeof raw.bookedSlotsMap === 'object' ? raw.bookedSlotsMap : base.bookedSlotsMap,
+    reservations: Array.isArray(raw.reservations) ? raw.reservations : base.reservations,
+  };
+}
+
+export function authenticatePelanggan(
+  state: ArenaState,
+  username: string,
+  password: string,
+  rememberMe = false
+): { nextState: ArenaState; session: AuthSession } {
+  const normalized = username.trim().toLowerCase();
+  if (!normalized || !password) {
+    throw new ValidasiInputException('Username dan kata sandi wajib diisi.');
+  }
+
+  const account = state.accounts.find((a) => a.username.toLowerCase() === normalized);
+  if (!account || account.passwordDigest !== hashPasswordDigest(password)) {
+    throw new AutentikasiException('Username atau kata sandi pelanggan salah.');
+  }
+
+  if (account.role !== 'penyewa') {
+    throw new AutentikasiException(
+      'Akun Administrator tidak dapat masuk melalui portal Pelanggan. Silakan gunakan Portal Login Admin.'
+    );
+  }
+
+  const session: AuthSession = {
+    idAkun: account.id,
+    nama: account.nama,
+    username: account.username,
+    email: account.email,
+    noHp: account.noHp,
+    role: 'penyewa',
+    hakAkses: null,
+    rememberMe,
+    loggedInAt: '2026-11-27 18:00',
+  };
+
+  return {
+    nextState: {
+      ...state,
+      authSession: session,
+      currentUser: {
+        id: account.id,
+        nama: account.nama,
+        email: account.email,
+        noHp: account.noHp,
+      },
+    },
+    session,
+  };
+}
+
+export function registerPelanggan(
+  state: ArenaState,
+  input: {
+    nama: string;
+    username: string;
+    email: string;
+    noHp: string;
+    password: string;
+    confirmPassword: string;
+  }
+): { nextState: ArenaState; session: AuthSession } {
+  const nama = input.nama.trim();
+  const username = input.username.trim().toLowerCase();
+  const email = input.email.trim().toLowerCase();
+  const noHp = input.noHp.trim();
+
+  if (nama.length < 3) {
+    throw new ValidasiInputException('Nama lengkap minimal terdiri dari 3 karakter.');
+  }
+  if (!/^[a-z0-9_]{4,30}$/.test(username)) {
+    throw new ValidasiInputException('Username harus 4-30 karakter (huruf, angka, atau garis bawah _).');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ValidasiInputException('Format alamat email tidak valid.');
+  }
+  if (noHp.length < 8) {
+    throw new ValidasiInputException('Nomor WhatsApp aktif wajib diisi dengan benar.');
+  }
+  if (input.password.length < 8) {
+    throw new ValidasiInputException('Kata sandi minimal terdiri dari 8 karakter.');
+  }
+  if (input.password !== input.confirmPassword) {
+    throw new ValidasiInputException('Konfirmasi kata sandi tidak cocok.');
+  }
+
+  if (state.accounts.some((a) => a.username.toLowerCase() === username)) {
+    throw new ValidasiInputException(`Username "${username}" sudah digunakan. Silakan pilih username lain.`);
+  }
+  if (state.accounts.some((a) => a.email.toLowerCase() === email)) {
+    throw new ValidasiInputException(`Email "${email}" sudah terdaftar pada sistem.`);
+  }
+
+  const nextId = state.accounts.reduce((max, a) => Math.max(max, a.id), 100) + 1;
+  const newAccount: UserAccount = {
+    id: nextId,
+    nama,
+    username,
+    email,
+    noHp,
+    passwordDigest: hashPasswordDigest(input.password),
+    role: 'penyewa',
+    hakAkses: null,
+    createdAt: '2026-11-27 18:00',
+  };
+
+  const session: AuthSession = {
+    idAkun: newAccount.id,
+    nama: newAccount.nama,
+    username: newAccount.username,
+    email: newAccount.email,
+    noHp: newAccount.noHp,
+    role: 'penyewa',
+    hakAkses: null,
+    rememberMe: false,
+    loggedInAt: '2026-11-27 18:00',
+  };
+
+  return {
+    nextState: {
+      ...state,
+      accounts: [...state.accounts, newAccount],
+      authSession: session,
+      currentUser: {
+        id: newAccount.id,
+        nama: newAccount.nama,
+        email: newAccount.email,
+        noHp: newAccount.noHp,
+      },
+    },
+    session,
+  };
+}
+
+export function authenticateAdmin(
+  state: ArenaState,
+  username: string,
+  password: string,
+  rememberMe = false
+): { nextState: ArenaState; session: AuthSession } {
+  const normalized = username.trim().toLowerCase();
+  if (!normalized || !password) {
+    throw new ValidasiInputException('Username dan kata sandi administrator wajib diisi.');
+  }
+
+  const account = state.accounts.find((a) => a.username.toLowerCase() === normalized);
+  if (!account || account.passwordDigest !== hashPasswordDigest(password)) {
+    throw new AutentikasiException('Username atau kata sandi administrator salah.');
+  }
+
+  if (account.role !== 'admin') {
+    throw new AutentikasiException(
+      'Akses ditolak: Akun Anda tidak memiliki hak akses Administrator.'
+    );
+  }
+
+  const session: AuthSession = {
+    idAkun: account.id,
+    nama: account.nama,
+    username: account.username,
+    email: account.email,
+    noHp: account.noHp,
+    role: 'admin',
+    hakAkses: account.hakAkses ?? 'Super Admin Arena',
+    rememberMe,
+    loggedInAt: '2026-11-27 18:00',
+  };
+
+  return {
+    nextState: {
+      ...state,
+      authSession: session,
+    },
+    session,
+  };
+}
+
+export function logoutSession(state: ArenaState): ArenaState {
+  return {
+    ...state,
+    authSession: null,
+  };
+}
+
+export function updateArenaProfile(
+  state: ArenaState,
+  updated: { nama: string; email: string; noHp: string }
+): ArenaState {
+  const targetId = state.authSession?.idAkun ?? state.currentUser.id;
+  return {
+    ...state,
+    currentUser: {
+      ...state.currentUser,
+      ...updated,
+    },
+    authSession: state.authSession
+      ? {
+          ...state.authSession,
+          nama: updated.nama,
+          email: updated.email,
+          noHp: updated.noHp,
+        }
+      : null,
+    accounts: state.accounts.map((a) =>
+      a.id === targetId ? { ...a, nama: updated.nama, email: updated.email, noHp: updated.noHp } : a
+    ),
+  };
+}
+
 export function executeBooking(
   state: ArenaState,
   courtId: number,
@@ -368,10 +716,13 @@ export function executeBooking(
 
   const slotKey = `${courtId}_${date}`;
   const nextBooked = [...(state.bookedSlotsMap[slotKey] ?? []), ...uniqueSlots];
+  const penyewaName = state.authSession?.role === 'penyewa'
+    ? state.authSession.nama
+    : state.currentUser.nama;
 
   const reservation: ReservationRecord = {
     kode,
-    penyewa: state.currentUser.nama,
+    penyewa: penyewaName,
     courtId: court.id,
     courtName: court.nama,
     courtType: court.jenis,

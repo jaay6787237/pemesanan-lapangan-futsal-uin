@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Home,
+  LogIn,
   MapPin,
   Menu,
   Phone,
@@ -16,9 +17,12 @@ import {
 } from 'lucide-react';
 import {
   ArenaState,
+  AutentikasiException,
   PaymentMethod,
   ReservationRecord,
   ValidasiInputException,
+  authenticateAdmin,
+  authenticatePelanggan,
   buildReservationsCsv,
   createInitialArenaState,
   executeBooking,
@@ -26,8 +30,13 @@ import {
   formatDateIndo,
   getShortName,
   getUserInitials,
+  logoutSession,
+  migrateArenaState,
+  registerPelanggan,
+  updateArenaProfile,
 } from './domain/futsalEngine';
 import { AdminView } from './components/AdminView';
+import { AuthMode, AuthPortalView } from './components/AuthPortalView';
 import { BookingView } from './components/BookingView';
 import { CrestLogo } from './components/CrestLogo';
 import { HomeView } from './components/HomeView';
@@ -37,9 +46,10 @@ import {
   PdfReportModal,
   ProfileModal,
 } from './components/Modals';
+import { PelangganDashboardView } from './components/PelangganDashboardView';
 import { RiwayatView } from './components/RiwayatView';
 
-type ViewKey = 'beranda' | 'booking' | 'riwayat' | 'admin';
+type ViewKey = 'beranda' | 'booking' | 'riwayat' | 'auth' | 'pelanggan_dashboard' | 'admin';
 
 interface ToastItem {
   id: number;
@@ -48,23 +58,16 @@ interface ToastItem {
   type: 'success' | 'error' | 'warning';
 }
 
-const STORAGE_KEY = 'futsal_uin_arena_state_v1';
+const STORAGE_KEY = 'futsal_uin_arena_state_v2';
 
 function loadStoredArenaState(): ArenaState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+      ?? window.localStorage.getItem('futsal_uin_arena_state_v1');
     if (!raw) return createInitialArenaState();
     const parsed = JSON.parse(raw) as Partial<ArenaState>;
-    if (
-      parsed &&
-      parsed.currentUser &&
-      Array.isArray(parsed.courts) &&
-      Array.isArray(parsed.equipment) &&
-      Array.isArray(parsed.reservations) &&
-      parsed.bookedSlotsMap &&
-      typeof parsed.bookedSlotsMap === 'object'
-    ) {
-      return parsed as ArenaState;
+    if (parsed && typeof parsed === 'object') {
+      return migrateArenaState(parsed);
     }
   } catch {
     // Fallback cleanly to seeded initial state
@@ -75,6 +78,7 @@ function loadStoredArenaState(): ArenaState {
 export default function App() {
   const [arenaState, setArenaState] = useState<ArenaState>(() => loadStoredArenaState());
   const [currentView, setCurrentView] = useState<ViewKey>('beranda');
+  const [authMode, setAuthMode] = useState<AuthMode>('login_pelanggan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -110,10 +114,128 @@ export default function App() {
   );
 
   const activeCount = arenaState.reservations.filter((r) => r.statusReservasi === 'aktif').length;
+  const authSession = arenaState.authSession;
 
-  const navigateTo = (view: ViewKey) => {
+  const navigateTo = (view: ViewKey, preferredAuthMode?: AuthMode) => {
+    if (view === 'admin') {
+      if (!authSession) {
+        setAuthMode('login_admin');
+        setCurrentView('auth');
+        setMobileMenuOpen(false);
+        notify(
+          'Akses Administrator Diperlukan',
+          'Silakan masuk melalui Portal Login Admin terlebih dahulu.',
+          'warning'
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (authSession.role !== 'admin') {
+        setAuthMode('login_admin');
+        setCurrentView('auth');
+        setMobileMenuOpen(false);
+        notify(
+          'AutentikasiException',
+          'Akses ditolak: Akun Anda tidak memiliki hak akses Administrator.',
+          'error'
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    }
+
+    if (view === 'pelanggan_dashboard' && (!authSession || authSession.role !== 'penyewa')) {
+      setAuthMode('login_pelanggan');
+      setCurrentView('auth');
+      setMobileMenuOpen(false);
+      notify('Sesi Diperlukan', 'Silakan masuk sebagai pelanggan untuk membuka dashboard.', 'warning');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (view === 'auth' && preferredAuthMode) {
+      setAuthMode(preferredAuthMode);
+    }
+
     setCurrentView(view);
     setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLoginPelanggan = (username: string, password: string, remember: boolean) => {
+    try {
+      const { nextState, session } = authenticatePelanggan(arenaState, username, password, remember);
+      setArenaState(nextState);
+      setCurrentView('pelanggan_dashboard');
+      notify('Berhasil Masuk', `Selamat datang kembali, ${session.nama}!`, 'success');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      if (err instanceof AutentikasiException) {
+        notify('AutentikasiException', err.message, 'error');
+      } else if (err instanceof ValidasiInputException) {
+        notify('ValidasiInputException', err.message, 'error');
+      } else if (err instanceof Error) {
+        notify(err.name, err.message, 'error');
+      }
+    }
+  };
+
+  const handleRegisterPelanggan = (input: {
+    nama: string;
+    username: string;
+    email: string;
+    noHp: string;
+    password: string;
+    confirmPassword: string;
+  }) => {
+    try {
+      const { nextState, session } = registerPelanggan(arenaState, input);
+      setArenaState(nextState);
+      setCurrentView('pelanggan_dashboard');
+      notify(
+        'Registrasi Berhasil',
+        `Akun pelanggan @${session.username} berhasil dibuat.`,
+        'success'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      if (err instanceof ValidasiInputException) {
+        notify('ValidasiInputException', err.message, 'error');
+      } else if (err instanceof AutentikasiException) {
+        notify('AutentikasiException', err.message, 'error');
+      } else if (err instanceof Error) {
+        notify(err.name, err.message, 'error');
+      }
+    }
+  };
+
+  const handleLoginAdmin = (username: string, password: string, remember: boolean) => {
+    try {
+      const { nextState, session } = authenticateAdmin(arenaState, username, password, remember);
+      setArenaState(nextState);
+      setCurrentView('admin');
+      notify(
+        'Akses Admin Aktif',
+        `Selamat datang di Portal Administrator, ${session.nama}.`,
+        'success'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      if (err instanceof AutentikasiException) {
+        notify('AutentikasiException', err.message, 'error');
+      } else if (err instanceof ValidasiInputException) {
+        notify('ValidasiInputException', err.message, 'error');
+      } else if (err instanceof Error) {
+        notify(err.name, err.message, 'error');
+      }
+    }
+  };
+
+  const handleLogout = () => {
+    setArenaState((prev) => logoutSession(prev));
+    setAuthMode('login_pelanggan');
+    setCurrentView('auth');
+    notify('Keluar Berhasil', 'Sesi Anda telah diakhiri dengan aman.', 'success');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -259,16 +381,12 @@ export default function App() {
   };
 
   const handleSaveProfile = (updated: { nama: string; email: string; noHp: string }) => {
-    setArenaState((prev) => ({
-      ...prev,
-      currentUser: {
-        ...prev.currentUser,
-        ...updated,
-      },
-    }));
+    setArenaState((prev) => updateArenaProfile(prev, updated));
     setProfileModalOpen(false);
     notify('Profil Diperbarui', `Selamat datang, ${updated.nama}!`, 'success');
   };
+
+  const activeDisplayName = authSession?.nama ?? arenaState.currentUser.nama;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -306,7 +424,7 @@ export default function App() {
         ))}
       </div>
 
-      {/* Sticky Header */}
+      {/* Sticky 3-Zone Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-2 sm:gap-4 h-16 sm:h-20">
@@ -378,25 +496,48 @@ export default function App() {
             </nav>
 
             <div className="hidden md:flex items-center shrink-0">
-              <button
-                type="button"
-                onClick={() => setProfileModalOpen(true)}
-                className="pl-2 pr-4 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white hover:border-[#146B3A] text-[#0B0F0D] transition-all flex items-center gap-2.5 shadow-sm whitespace-nowrap"
-              >
-                <span className="w-7 h-7 rounded-full bg-[#146B3A] text-white text-[11px] font-extrabold flex items-center justify-center">
-                  {getUserInitials(arenaState.currentUser.nama)}
-                </span>
-                <span>{getShortName(arenaState.currentUser.nama)}</span>
-              </button>
+              {authSession ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigateTo(authSession.role === 'admin' ? 'admin' : 'pelanggan_dashboard')
+                  }
+                  className="pl-2 pr-4 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white hover:border-[#146B3A] text-[#0B0F0D] transition-all flex items-center gap-2.5 shadow-sm whitespace-nowrap"
+                >
+                  <span
+                    className={`w-7 h-7 rounded-full text-[11px] font-extrabold flex items-center justify-center ${
+                      authSession.role === 'admin'
+                        ? 'bg-[#0B0F0D] text-[#F2D624]'
+                        : 'bg-[#146B3A] text-white'
+                    }`}
+                  >
+                    {getUserInitials(activeDisplayName)}
+                  </span>
+                  <span>{getShortName(activeDisplayName)}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigateTo('auth', 'login_pelanggan')}
+                  className="px-4 py-2.5 rounded-full text-xs font-bold bg-[#146B3A] hover:bg-[#0D4A28] text-white transition-all flex items-center gap-2 shadow-sm whitespace-nowrap"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Masuk / Daftar</span>
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2 md:hidden">
               <button
                 type="button"
-                onClick={() => navigateTo('booking')}
+                onClick={() =>
+                  authSession
+                    ? navigateTo(authSession.role === 'admin' ? 'admin' : 'pelanggan_dashboard')
+                    : navigateTo('auth', 'login_pelanggan')
+                }
                 className="px-3 py-2 rounded-full text-xs font-bold bg-[#F2D624] text-[#0B0F0D] whitespace-nowrap"
               >
-                Booking
+                {authSession ? getShortName(activeDisplayName) : 'Masuk'}
               </button>
               <button
                 type="button"
@@ -464,14 +605,15 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setProfileModalOpen(true);
-                }}
+                onClick={() =>
+                  authSession
+                    ? navigateTo(authSession.role === 'admin' ? 'admin' : 'pelanggan_dashboard')
+                    : navigateTo('auth', 'login_pelanggan')
+                }
                 className="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold border border-[#146B3A] text-[#146B3A] flex items-center justify-center gap-1.5"
               >
                 <User className="w-4 h-4" />
-                <span>Akun Penyewa</span>
+                <span>{authSession ? 'Dashboard Saya' : 'Masuk / Daftar'}</span>
               </button>
             </div>
           </div>
@@ -515,15 +657,39 @@ export default function App() {
           />
         )}
 
-        {currentView === 'admin' && (
+        {currentView === 'auth' && (
+          <AuthPortalView
+            mode={authMode}
+            onChangeMode={setAuthMode}
+            onBackHome={() => navigateTo('beranda')}
+            onLoginPelanggan={handleLoginPelanggan}
+            onRegisterPelanggan={handleRegisterPelanggan}
+            onLoginAdmin={handleLoginAdmin}
+          />
+        )}
+
+        {currentView === 'pelanggan_dashboard' && authSession?.role === 'penyewa' && (
+          <PelangganDashboardView
+            state={arenaState}
+            session={authSession}
+            onNavigateBooking={() => navigateTo('booking')}
+            onNavigateRiwayat={() => navigateTo('riwayat')}
+            onOpenETicket={(res) => setModalTicket(res)}
+            onLogout={handleLogout}
+          />
+        )}
+
+        {currentView === 'admin' && authSession?.role === 'admin' && (
           <AdminView
             state={arenaState}
+            authSession={authSession}
             onConfirmPayment={handleAdminConfirmPayment}
             onPromptCancel={(kode) => setCancelKode(kode)}
             onUpdateCourt={handleUpdateCourt}
             onAdjustStock={handleAdjustStock}
             onExportCsv={handleExportCsv}
             onExportPdf={() => setPdfModalOpen(true)}
+            onLogout={handleLogout}
           />
         )}
       </main>
@@ -573,7 +739,7 @@ export default function App() {
 
             <div className="md:col-span-3 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#F2D624]">
-                Menu Cepat
+                Menu Cepat &amp; Portal
               </h4>
               <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
                 <li>
@@ -597,26 +763,26 @@ export default function App() {
                 <li>
                   <button
                     type="button"
-                    onClick={() => navigateTo('riwayat')}
+                    onClick={() => navigateTo('auth', 'login_pelanggan')}
                     className="hover:text-[#F2D624] transition-colors"
                   >
-                    Riwayat &amp; E-Ticket QR
+                    Sign In &amp; Daftar Pelanggan
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => navigateTo('admin')}
+                    onClick={() => navigateTo('auth', 'login_admin')}
                     className="hover:text-[#F2D624] transition-colors"
                   >
-                    Dashboard Panel Admin
+                    Portal Login Administrator
                   </button>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
             <p>&copy; 2026 Futsal UIN Raden Intan Lampung. Seluruh hak cipta dilindungi.</p>
           </div>
         </div>

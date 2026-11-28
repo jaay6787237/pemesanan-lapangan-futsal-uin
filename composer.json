@@ -1,17 +1,13 @@
 {
   "name": "uin-raden-intan/futsal-arena",
-  "description": "Sistem Penyewaan Lapangan Futsal & Manajemen Arena UIN Raden Intan Lampung dengan PHP 8.2+ OOP (SQLite, MySQL/MariaDB, PostgreSQL, & JSON).",
+  "description": "Sistem Penyewaan Lapangan Futsal, Portal Autentikasi Role-Based & Manajemen Arena UIN Raden Intan Lampung dengan PHP 8.2+ OOP dan Neon PostgreSQL.",
   "type": "project",
   "license": "MIT",
   "require": {
     "php": "^8.2",
     "ext-pdo": "*",
+    "ext-pdo_pgsql": "*",
     "ext-json": "*"
-  },
-  "suggest": {
-    "ext-pdo_sqlite": "Untuk penyimpanan SQLite lokal tanpa server database",
-    "ext-pdo_mysql": "Untuk koneksi ke MySQL / MariaDB (XAMPP, Laragon, Aiven, TiDB Cloud)",
-    "ext-pdo_pgsql": "Untuk koneksi ke PostgreSQL (Neon, Railway, Render)"
   },
   "autoload": {
     "psr-4": {

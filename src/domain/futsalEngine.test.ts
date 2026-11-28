@@ -1,18 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AutentikasiException,
   JadwalBentrokException,
   StokHabisException,
   ValidasiInputException,
   assertEquipmentStock,
   assertSlotAvailable,
+  authenticateAdmin,
+  authenticatePelanggan,
   buildReservationsCsv,
   calculateAdminKpis,
   computeBookingSummary,
   computeCourtCost,
   createInitialArenaState,
+  evaluatePasswordStrength,
   executeBooking,
   executeCancelReservation,
+  logoutSession,
+  registerPelanggan,
 } from './futsalEngine';
 
 test('polymorphic court cost applies 10% discount on vinyl and Rp 15.000 fee on sintetis', () => {
@@ -89,4 +95,71 @@ test('summary breakdown, KPIs, and CSV export produce accurate deterministic out
   const csv = buildReservationsCsv(state.reservations);
   assert.ok(csv.includes('RSV-2026-089'));
   assert.ok(csv.includes('Kode Booking'));
+});
+
+test('pelanggan authentication succeeds with demo credentials and blocks admin account on customer portal', () => {
+  const state = createInitialArenaState();
+  const { nextState, session } = authenticatePelanggan(state, 'sohib_futsal', 'Pelanggan2026!', true);
+  assert.equal(session.role, 'penyewa');
+  assert.equal(session.username, 'sohib_futsal');
+  assert.equal(nextState.authSession?.rememberMe, true);
+
+  assert.throws(
+    () => authenticatePelanggan(state, 'admin_uin', 'AdminUIN2026!'),
+    AutentikasiException
+  );
+  assert.throws(
+    () => authenticatePelanggan(state, 'sohib_futsal', 'SalahPassword'),
+    AutentikasiException
+  );
+});
+
+test('pelanggan registration adds user account, rejects duplicate username/email, and evaluates password strength', () => {
+  const state = createInitialArenaState();
+  assert.equal(evaluatePasswordStrength('abc').score, 1);
+  assert.equal(evaluatePasswordStrength('FajarUIN2026!').score, 4);
+
+  const { nextState, session } = registerPelanggan(state, {
+    nama: 'Fajar Pratama',
+    username: 'fajar_uin',
+    email: 'fajar@radenintan.ac.id',
+    noHp: '0812-3456-7890',
+    password: 'FajarUIN2026!',
+    confirmPassword: 'FajarUIN2026!',
+  });
+
+  assert.equal(session.username, 'fajar_uin');
+  assert.equal(session.role, 'penyewa');
+  assert.equal(nextState.accounts.length, 3);
+
+  assert.throws(
+    () =>
+      registerPelanggan(nextState, {
+        nama: 'Duplikat',
+        username: 'fajar_uin',
+        email: 'baru@radenintan.ac.id',
+        noHp: '0812-9999-0000',
+        password: 'FajarUIN2026!',
+        confirmPassword: 'FajarUIN2026!',
+      }),
+    ValidasiInputException
+  );
+});
+
+test('admin login rejects customer account with AutentikasiException and accepts valid admin', () => {
+  const state = createInitialArenaState();
+
+  assert.throws(
+    () => authenticateAdmin(state, 'sohib_futsal', 'Pelanggan2026!'),
+    (err: unknown) =>
+      err instanceof AutentikasiException &&
+      err.message.includes('Akses ditolak: Akun Anda tidak memiliki hak akses Administrator.')
+  );
+
+  const { nextState, session } = authenticateAdmin(state, 'admin_uin', 'AdminUIN2026!');
+  assert.equal(session.role, 'admin');
+  assert.equal(session.hakAkses, 'Super Admin Arena');
+
+  const cleared = logoutSession(nextState);
+  assert.equal(cleared.authSession, null);
 });

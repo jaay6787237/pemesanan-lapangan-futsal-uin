@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Exceptions\AutentikasiException;
 use App\Exceptions\ValidasiInputException;
 
 /**
  * Admin extends Akun
+ * Mengelola autentikasi khusus administrator dan manajemen operasional arena.
  */
 final class Admin extends Akun
 {
-    private string $hakAkses = 'super_admin';
+    private string $hakAkses = 'Super Admin Arena';
 
     public function __construct()
     {
@@ -27,6 +29,43 @@ final class Admin extends Akun
     public function setHakAkses(string $hakAkses): void
     {
         $this->hakAkses = trim($hakAkses);
+    }
+
+    public function getRedirectPath(): string
+    {
+        return '/admin/dashboard';
+    }
+
+    public function validateRole(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function verifikasiAksesAdmin(): bool
+    {
+        if (!$this->validateRole()) {
+            throw new AutentikasiException('Akses ditolak: Akun Anda tidak memiliki hak akses Administrator.');
+        }
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    protected function hydrateFromRow(array $row): void
+    {
+        parent::hydrateFromRow($row);
+        $this->setHakAkses((string) ($row['hak_akses'] ?? 'Super Admin Arena'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toSessionArray(): array
+    {
+        return array_merge(parent::toSessionArray(), [
+            'hak_akses' => $this->getHakAkses(),
+        ]);
     }
 
     public function kelolaLapangan(int $idLapangan, float $hargaPerJam, float $nilaiTambahan): bool
