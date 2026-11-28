@@ -133,18 +133,86 @@ $pctSintetis = (int) round(($availSintetis / max(1, $totalSlots)) * 100);
             <?php foreach ($courts as $court): ?>
                 <?php $isVinyl = $court instanceof LapanganVinyl; ?>
                 <div class="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-xl transition-all duration-300 flex flex-col">
-                    <div class="relative h-52 bg-uin-greenDeep p-6 flex flex-col justify-between text-white">
-                        <div class="flex items-center justify-between">
-                            <span class="px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-bold">Tersedia</span>
-                            <?php if ($isVinyl): ?>
-                                <span class="px-3 py-1 rounded-full bg-uin-gold text-uin-black text-xs font-extrabold">Diskon <?= number_format($court->getDiskon(), 0) ?>%</span>
-                            <?php else: ?>
-                                <span class="px-3 py-1 rounded-full bg-uin-black text-uin-gold text-xs font-bold">Rumput Monofilament</span>
-                            <?php endif; ?>
-                        </div>
-                        <div>
-                            <p class="text-xs text-uin-gold font-semibold uppercase tracking-wider"><?= htmlspecialchars($court->getLokasi(), ENT_QUOTES, 'UTF-8') ?></p>
-                            <h3 class="text-xl sm:text-2xl font-extrabold"><?= htmlspecialchars($court->getNamaLapangan(), ENT_QUOTES, 'UTF-8') ?></h3>
+                    <div class="relative h-56 <?= $isVinyl ? 'bg-[#0C4425]' : 'bg-[#0C2618]' ?> overflow-hidden text-white">
+                        <?php if ($isVinyl): ?>
+                            <svg viewBox="0 0 600 260" class="absolute inset-0 w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustrasi 2D Lapangan A Vinyl Pro">
+                                <defs>
+                                    <linearGradient id="vinylGradPhp<?= $court->getIdLapangan() ?>" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#0E4F2B"/>
+                                        <stop offset="50%" stop-color="#146B3A"/>
+                                        <stop offset="100%" stop-color="#0A361D"/>
+                                    </linearGradient>
+                                    <pattern id="vinylGridPhp<?= $court->getIdLapangan() ?>" width="24" height="24" patternUnits="userSpaceOnUse">
+                                        <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#FFFFFF" stroke-width="0.6" stroke-opacity="0.06"/>
+                                    </pattern>
+                                </defs>
+                                <rect width="600" height="260" fill="url(#vinylGradPhp<?= $court->getIdLapangan() ?>)"/>
+                                <rect width="600" height="260" fill="url(#vinylGridPhp<?= $court->getIdLapangan() ?>)"/>
+                                <!-- 2D Top-Down Futsal Court Markings -->
+                                <rect x="44" y="24" width="512" height="212" rx="4" fill="none" stroke="#F2D624" stroke-width="2.8" stroke-opacity="0.9"/>
+                                <line x1="300" y1="24" x2="300" y2="236" stroke="#FFFFFF" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <circle cx="300" cy="130" r="40" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <circle cx="300" cy="130" r="4" fill="#F2D624"/>
+                                <!-- Left & Right Futsal 6m Penalty D-Arcs & Goals -->
+                                <path d="M 44 74 A 56 56 0 0 1 44 186" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <path d="M 556 74 A 56 56 0 0 0 556 186" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <rect x="34" y="106" width="10" height="48" fill="none" stroke="#F2D624" stroke-width="2"/>
+                                <rect x="556" y="106" width="10" height="48" fill="none" stroke="#F2D624" stroke-width="2"/>
+                                <circle cx="112" cy="130" r="3" fill="#FFFFFF" fill-opacity="0.85"/>
+                                <circle cx="488" cy="130" r="3" fill="#FFFFFF" fill-opacity="0.85"/>
+                                <!-- Corner Arcs -->
+                                <path d="M 44 36 A 12 12 0 0 0 56 24" fill="none" stroke="#F2D624" stroke-width="2"/>
+                                <path d="M 544 24 A 12 12 0 0 0 556 36" fill="none" stroke="#F2D624" stroke-width="2"/>
+                                <path d="M 44 224 A 12 12 0 0 1 56 236" fill="none" stroke="#F2D624" stroke-width="2"/>
+                                <path d="M 544 236 A 12 12 0 0 1 556 224" fill="none" stroke="#F2D624" stroke-width="2"/>
+                            </svg>
+                        <?php else: ?>
+                            <svg viewBox="0 0 600 260" class="absolute inset-0 w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg" aria-label="Ilustrasi 2D Lapangan B Sintetis Arena">
+                                <defs>
+                                    <linearGradient id="turfGradPhp<?= $court->getIdLapangan() ?>" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#0B0F0D"/>
+                                        <stop offset="55%" stop-color="#14532D"/>
+                                        <stop offset="100%" stop-color="#146B3A"/>
+                                    </linearGradient>
+                                    <pattern id="turfStripesPhp<?= $court->getIdLapangan() ?>" width="48" height="260" patternUnits="userSpaceOnUse">
+                                        <rect width="24" height="260" fill="#FFFFFF" fill-opacity="0.04"/>
+                                    </pattern>
+                                </defs>
+                                <rect width="600" height="260" fill="url(#turfGradPhp<?= $court->getIdLapangan() ?>)"/>
+                                <rect width="600" height="260" fill="url(#turfStripesPhp<?= $court->getIdLapangan() ?>)"/>
+                                <!-- 2D Top-Down Futsal Court Markings -->
+                                <rect x="44" y="24" width="512" height="212" rx="4" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-opacity="0.9"/>
+                                <line x1="300" y1="24" x2="300" y2="236" stroke="#F2D624" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <circle cx="300" cy="130" r="40" fill="none" stroke="#F2D624" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <circle cx="300" cy="130" r="4" fill="#FFFFFF"/>
+                                <!-- Left & Right Futsal 6m Penalty D-Arcs & Goals -->
+                                <path d="M 44 74 A 56 56 0 0 1 44 186" fill="none" stroke="#F2D624" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <path d="M 556 74 A 56 56 0 0 0 556 186" fill="none" stroke="#F2D624" stroke-width="2.2" stroke-opacity="0.85"/>
+                                <rect x="34" y="106" width="10" height="48" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                                <rect x="556" y="106" width="10" height="48" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                                <circle cx="112" cy="130" r="3" fill="#F2D624"/>
+                                <circle cx="488" cy="130" r="3" fill="#F2D624"/>
+                                <!-- Corner Arcs -->
+                                <path d="M 44 36 A 12 12 0 0 0 56 24" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                                <path d="M 544 24 A 12 12 0 0 0 556 36" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                                <path d="M 44 224 A 12 12 0 0 1 56 236" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                                <path d="M 544 236 A 12 12 0 0 1 556 224" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                            </svg>
+                        <?php endif; ?>
+                        <div class="absolute inset-0 bg-gradient-to-t from-uin-black/85 via-uin-black/15 to-uin-black/45"></div>
+                        <div class="relative z-10 h-full p-6 flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-sm">Tersedia</span>
+                                <?php if ($isVinyl): ?>
+                                    <span class="px-3 py-1 rounded-full bg-uin-gold text-uin-black text-xs font-extrabold shadow-sm">Diskon <?= number_format($court->getDiskon(), 0) ?>%</span>
+                                <?php else: ?>
+                                    <span class="px-3 py-1 rounded-full bg-uin-black/90 text-uin-gold text-xs font-bold border border-uin-gold/30 shadow-sm">Rumput Monofilament</span>
+                                <?php endif; ?>
+                            </div>
+                            <div>
+                                <p class="text-xs text-uin-gold font-semibold uppercase tracking-wider"><?= htmlspecialchars($court->getLokasi(), ENT_QUOTES, 'UTF-8') ?></p>
+                                <h3 class="text-xl sm:text-2xl font-extrabold"><?= htmlspecialchars($court->getNamaLapangan(), ENT_QUOTES, 'UTF-8') ?></h3>
+                            </div>
                         </div>
                     </div>
 

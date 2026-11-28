@@ -27,48 +27,80 @@ interface HomeViewProps {
   onQuickAddEquipment: (equipmentId: number) => void;
 }
 
-function CourtPitchBanner({ type }: { type: CourtType }) {
+function CourtPitchBanner({ type, nama }: { type: CourtType; nama: string }) {
   if (type === 'vinyl') {
     return (
-      <svg viewBox="0 0 600 260" className="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        viewBox="0 0 600 260"
+        className="w-full h-full object-cover"
+        xmlns="http://www.w3.org/2000/svg"
+        role="img"
+        aria-label={`Ilustrasi 2D ${nama}`}
+      >
         <defs>
           <linearGradient id="vinylGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#0E4F2B" />
             <stop offset="50%" stopColor="#146B3A" />
             <stop offset="100%" stopColor="#0A361D" />
           </linearGradient>
+          <pattern id="vinylGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#FFFFFF" strokeWidth="0.6" strokeOpacity="0.06" />
+          </pattern>
         </defs>
         <rect width="600" height="260" fill="url(#vinylGrad)" />
-        <rect x="36" y="24" width="528" height="212" rx="10" fill="none" stroke="#F2D624" strokeWidth="3" strokeOpacity="0.85" />
-        <line x1="300" y1="24" x2="300" y2="236" stroke="#FFFFFF" strokeWidth="2.5" strokeOpacity="0.85" />
-        <circle cx="300" cy="130" r="42" fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeOpacity="0.85" />
+        <rect width="600" height="260" fill="url(#vinylGrid)" />
+        <rect x="44" y="24" width="512" height="212" rx="4" fill="none" stroke="#F2D624" strokeWidth="2.8" strokeOpacity="0.9" />
+        <line x1="300" y1="24" x2="300" y2="236" stroke="#FFFFFF" strokeWidth="2.2" strokeOpacity="0.85" />
+        <circle cx="300" cy="130" r="40" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeOpacity="0.85" />
         <circle cx="300" cy="130" r="4" fill="#F2D624" />
-        <path d="M36 82 H108 V178 H36" fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeOpacity="0.8" />
-        <path d="M564 82 H492 V178 H564" fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeOpacity="0.8" />
+        <path d="M 44 74 A 56 56 0 0 1 44 186" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeOpacity="0.85" />
+        <path d="M 556 74 A 56 56 0 0 0 556 186" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeOpacity="0.85" />
+        <rect x="34" y="106" width="10" height="48" fill="none" stroke="#F2D624" strokeWidth="2" />
+        <rect x="556" y="106" width="10" height="48" fill="none" stroke="#F2D624" strokeWidth="2" />
+        <circle cx="112" cy="130" r="3" fill="#FFFFFF" fillOpacity="0.85" />
+        <circle cx="488" cy="130" r="3" fill="#FFFFFF" fillOpacity="0.85" />
+        <path d="M 44 36 A 12 12 0 0 0 56 24" fill="none" stroke="#F2D624" strokeWidth="2" />
+        <path d="M 544 24 A 12 12 0 0 0 556 36" fill="none" stroke="#F2D624" strokeWidth="2" />
+        <path d="M 44 224 A 12 12 0 0 1 56 236" fill="none" stroke="#F2D624" strokeWidth="2" />
+        <path d="M 544 236 A 12 12 0 0 1 556 224" fill="none" stroke="#F2D624" strokeWidth="2" />
       </svg>
     );
   }
 
   return (
-    <svg viewBox="0 0 600 260" className="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      viewBox="0 0 600 260"
+      className="w-full h-full object-cover"
+      xmlns="http://www.w3.org/2000/svg"
+      role="img"
+      aria-label={`Ilustrasi 2D ${nama}`}
+    >
       <defs>
         <linearGradient id="turfGrad" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#0B0F0D" />
           <stop offset="55%" stopColor="#14532D" />
           <stop offset="100%" stopColor="#146B3A" />
         </linearGradient>
-        <pattern id="turfStripes" width="40" height="260" patternUnits="userSpaceOnUse">
-          <rect width="20" height="260" fill="#FFFFFF" fillOpacity="0.03" />
+        <pattern id="turfStripes" width="48" height="260" patternUnits="userSpaceOnUse">
+          <rect width="24" height="260" fill="#FFFFFF" fillOpacity="0.04" />
         </pattern>
       </defs>
       <rect width="600" height="260" fill="url(#turfGrad)" />
       <rect width="600" height="260" fill="url(#turfStripes)" />
-      <rect x="36" y="24" width="528" height="212" rx="10" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeOpacity="0.85" />
-      <line x1="300" y1="24" x2="300" y2="236" stroke="#F2D624" strokeWidth="2.5" strokeOpacity="0.85" />
-      <circle cx="300" cy="130" r="42" fill="none" stroke="#F2D624" strokeWidth="2.5" strokeOpacity="0.85" />
+      <rect x="44" y="24" width="512" height="212" rx="4" fill="none" stroke="#FFFFFF" strokeWidth="2.8" strokeOpacity="0.9" />
+      <line x1="300" y1="24" x2="300" y2="236" stroke="#F2D624" strokeWidth="2.2" strokeOpacity="0.85" />
+      <circle cx="300" cy="130" r="40" fill="none" stroke="#F2D624" strokeWidth="2.2" strokeOpacity="0.85" />
       <circle cx="300" cy="130" r="4" fill="#FFFFFF" />
-      <path d="M36 82 H108 V178 H36" fill="none" stroke="#F2D624" strokeWidth="2.5" strokeOpacity="0.8" />
-      <path d="M564 82 H492 V178 H564" fill="none" stroke="#F2D624" strokeWidth="2.5" strokeOpacity="0.8" />
+      <path d="M 44 74 A 56 56 0 0 1 44 186" fill="none" stroke="#F2D624" strokeWidth="2.2" strokeOpacity="0.85" />
+      <path d="M 556 74 A 56 56 0 0 0 556 186" fill="none" stroke="#F2D624" strokeWidth="2.2" strokeOpacity="0.85" />
+      <rect x="34" y="106" width="10" height="48" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+      <rect x="556" y="106" width="10" height="48" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+      <circle cx="112" cy="130" r="3" fill="#F2D624" />
+      <circle cx="488" cy="130" r="3" fill="#F2D624" />
+      <path d="M 44 36 A 12 12 0 0 0 56 24" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+      <path d="M 544 24 A 12 12 0 0 0 556 36" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+      <path d="M 44 224 A 12 12 0 0 1 56 236" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+      <path d="M 544 236 A 12 12 0 0 1 556 224" fill="none" stroke="#FFFFFF" strokeWidth="2" />
     </svg>
   );
 }
@@ -350,9 +382,9 @@ export function HomeView({
                 key={court.id}
                 className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:-translate-y-1 hover:border-[#146B3A]/40 hover:shadow-xl transition-all duration-300 flex flex-col"
               >
-                <div className="relative h-52 bg-[#0B0F0D] overflow-hidden">
-                  <CourtPitchBanner type={court.jenis} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F0D]/85 via-[#0B0F0D]/20 to-transparent" />
+                <div className={`relative h-56 overflow-hidden ${isVinyl ? 'bg-[#0C4425]' : 'bg-[#0C2618]'}`}>
+                  <CourtPitchBanner type={court.jenis} nama={court.nama} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F0D]/85 via-[#0B0F0D]/15 to-[#0B0F0D]/55" />
                   <div className="absolute top-4 left-5 right-5 flex items-center justify-between text-xs font-bold">
                     <span className="text-emerald-300">Tersedia Hari Ini</span>
                     <span className="text-[#F2D624]">
@@ -407,8 +439,8 @@ export function HomeView({
                   <div className="flex items-end justify-between gap-4">
                     <div>
                       <p className="text-xs font-semibold text-slate-500">Tarif Sewa Lapangan</p>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span className="text-2xl font-extrabold text-[#146B3A] tabular-nums">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-0.5">
+                        <span className="text-2xl font-extrabold text-[#146B3A] tabular-nums whitespace-nowrap">
                           {formatRupiah(court.hargaPerJam)}
                         </span>
                         <span className="text-xs font-medium text-slate-500">
