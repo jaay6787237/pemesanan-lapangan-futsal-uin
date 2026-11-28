@@ -233,6 +233,13 @@
             })
         });
         const data = await res.json();
+        if (res.status === 401) {
+            window.showToast('Login Pelanggan Diperlukan', data.message || 'Silakan masuk sebagai pelanggan terlebih dahulu.', 'warning');
+            setTimeout(() => {
+                window.location.href = '/login';
+            }, 900);
+            return;
+        }
         if (data.ok) {
             window.location.href = '/riwayat';
         } else {

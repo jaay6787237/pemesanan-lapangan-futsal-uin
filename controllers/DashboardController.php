@@ -28,6 +28,7 @@ final class DashboardController
             static fn (array $r): bool => ($r['status_reservasi'] ?? '') === 'aktif'
         ));
         $featuredTicket = $activeTickets[0] ?? ($userReservations[0] ?? null);
+        $activeCount = count($activeTickets);
 
         $courts = Lapangan::getAllEntities();
         $flash = SessionManager::consumeFlash();

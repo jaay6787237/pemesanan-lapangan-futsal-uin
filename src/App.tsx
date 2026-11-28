@@ -111,8 +111,15 @@ export default function App() {
     []
   );
 
-  const activeCount = arenaState.reservations.filter((r) => r.statusReservasi === 'aktif').length;
   const authSession = arenaState.authSession;
+  const activeCount =
+    authSession?.role === 'penyewa'
+      ? arenaState.reservations.filter(
+          (r) =>
+            r.statusReservasi === 'aktif' &&
+            r.penyewa.toLowerCase() === authSession.nama.toLowerCase()
+        ).length
+      : 0;
 
   const navigateTo = (view: ViewKey, preferredAuthMode?: AuthMode) => {
     if (view === 'admin') {
@@ -136,6 +143,33 @@ export default function App() {
           'AutentikasiException',
           'Akses ditolak: Akun Anda tidak memiliki hak akses Administrator.',
           'error'
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    }
+
+    if (view === 'riwayat') {
+      if (!authSession) {
+        setAuthMode('login_pelanggan');
+        setCurrentView('auth');
+        setMobileMenuOpen(false);
+        notify(
+          'Login Pelanggan Diperlukan',
+          'Silakan masuk sebagai pelanggan terlebih dahulu untuk membuka Riwayat & E-Ticket.',
+          'warning'
+        );
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (authSession.role !== 'penyewa') {
+        setAuthMode('login_pelanggan');
+        setCurrentView('auth');
+        setMobileMenuOpen(false);
+        notify(
+          'Akses Khusus Pelanggan',
+          'Halaman Riwayat & E-Ticket khusus untuk akun pelanggan. Silakan masuk sebagai pelanggan.',
+          'warning'
         );
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -285,6 +319,19 @@ export default function App() {
   };
 
   const handleSubmitBooking = (method: PaymentMethod) => {
+    if (!authSession || authSession.role !== 'penyewa') {
+      setAuthMode('login_pelanggan');
+      setCurrentView('auth');
+      setMobileMenuOpen(false);
+      notify(
+        'Login Pelanggan Diperlukan',
+        'Silakan masuk sebagai pelanggan terlebih dahulu untuk menyelesaikan reservasi dan membuka E-Ticket.',
+        'warning'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     try {
       const { nextState, reservation } = executeBooking(
         arenaState,
@@ -472,12 +519,14 @@ export default function App() {
                 }`}
               >
                 <span>Riwayat &amp; E-Ticket</span>
-                <span
-                  data-testid="nav-badge-count"
-                  className="px-2 py-0.5 text-[11px] font-extrabold bg-[#F2D624] text-[#0B0F0D] rounded-full leading-none tabular-nums"
-                >
-                  {activeCount}
-                </span>
+                {authSession?.role === 'penyewa' && (
+                  <span
+                    data-testid="nav-badge-count"
+                    className="px-2 py-0.5 text-[11px] font-extrabold bg-[#F2D624] text-[#0B0F0D] rounded-full leading-none tabular-nums"
+                  >
+                    {activeCount}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -588,9 +637,11 @@ export default function App() {
                 <Ticket className="w-4 h-4" />
                 <span>Riwayat &amp; E-Ticket</span>
               </span>
-              <span className="px-2 py-0.5 text-xs font-bold bg-[#F2D624] text-[#0B0F0D] rounded-full tabular-nums">
-                {activeCount}
-              </span>
+              {authSession?.role === 'penyewa' && (
+                <span className="px-2 py-0.5 text-xs font-bold bg-[#F2D624] text-[#0B0F0D] rounded-full tabular-nums">
+                  {activeCount}
+                </span>
+              )}
             </button>
             <div className="pt-2 border-t border-slate-100 flex gap-2">
               <button
@@ -645,7 +696,7 @@ export default function App() {
           />
         )}
 
-        {currentView === 'riwayat' && (
+        {currentView === 'riwayat' && authSession?.role === 'penyewa' && (
           <RiwayatView
             state={arenaState}
             onNavigateBooking={() => navigateTo('booking')}
@@ -786,7 +837,10 @@ export default function App() {
       </footer>
 
       {/* Modals */}
-      <ETicketModal reservation={modalTicket} onClose={() => setModalTicket(null)} />
+      <ETicketModal
+        reservation={authSession?.role === 'penyewa' ? modalTicket : null}
+        onClose={() => setModalTicket(null)}
+      />
       <ProfileModal
         key={`${arenaState.currentUser.nama}-${profileModalOpen ? 'open' : 'closed'}`}
         isOpen={profileModalOpen}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\SessionManager;
 use App\Models\Jadwal;
 use App\Models\Lapangan;
 use App\Models\Perlengkapan;
@@ -27,8 +28,16 @@ final class HomeController
         $totalSlots = count(Jadwal::TIME_SLOTS);
 
         $activeUser = (new Penyewa())->getActivePenyewa();
+        $authUser = SessionManager::getAuthUser();
         $reservations = (new Reservasi())->getAllDetailed();
-        $activeCount = count(array_filter($reservations, fn (array $r): bool => $r['status_reservasi'] === 'aktif'));
+        $activeCount = ($authUser !== null && ($authUser['role'] ?? '') === 'penyewa')
+            ? count(array_filter(
+                $reservations,
+                static fn (array $r): bool => $r['status_reservasi'] === 'aktif'
+                    && ((int) ($r['id_penyewa'] ?? 0) === (int) $authUser['id_akun']
+                        || strcasecmp((string) ($r['nama_penyewa'] ?? ''), (string) $authUser['nama']) === 0)
+            ))
+            : 0;
 
         $pageTitle = 'FUTSAL UIN RADEN INTAN — Sistem Penyewaan Lapangan Futsal';
         $activeView = 'beranda';

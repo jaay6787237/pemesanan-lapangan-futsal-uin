@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\SessionManager;
 use App\Exceptions\JadwalBentrokException;
 use App\Exceptions\StokHabisException;
 use App\Exceptions\ValidasiInputException;
@@ -23,8 +24,16 @@ final class BookingController
         $equipment = (new Perlengkapan())->findAll('id_perlengkapan ASC');
         $jadwalModel = new Jadwal();
         $activeUser = (new Penyewa())->getActivePenyewa();
+        $authUser = SessionManager::getAuthUser();
         $reservations = (new Reservasi())->getAllDetailed();
-        $activeCount = count(array_filter($reservations, fn (array $r): bool => $r['status_reservasi'] === 'aktif'));
+        $activeCount = ($authUser !== null && ($authUser['role'] ?? '') === 'penyewa')
+            ? count(array_filter(
+                $reservations,
+                static fn (array $r): bool => $r['status_reservasi'] === 'aktif'
+                    && ((int) ($r['id_penyewa'] ?? 0) === (int) $authUser['id_akun']
+                        || strcasecmp((string) ($r['nama_penyewa'] ?? ''), (string) $authUser['nama']) === 0)
+            ))
+            : 0;
 
         $selectedCourtId = (int) ($_GET['lapangan'] ?? 1);
         $selectedDate = (string) ($_GET['tanggal'] ?? '2026-11-27');
@@ -73,6 +82,17 @@ final class BookingController
     {
         header('Content-Type: application/json; charset=UTF-8');
 
+        $authUser = SessionManager::getAuthUser();
+        if ($authUser === null || ($authUser['role'] ?? '') !== 'penyewa') {
+            http_response_code(401);
+            echo json_encode([
+                'ok' => false,
+                'exception' => 'AutentikasiException',
+                'message' => 'Silakan masuk sebagai pelanggan terlebih dahulu untuk menyelesaikan reservasi dan membuka E-Ticket.',
+            ]);
+            return;
+        }
+
         try {
             $raw = file_get_contents('php://input');
             $payload = is_string($raw) && $raw !== '' ? json_decode($raw, true) : $_POST;
@@ -81,8 +101,7 @@ final class BookingController
             }
 
             $penyewaModel = new Penyewa();
-            $activeUser = $penyewaModel->getActivePenyewa();
-            $penyewaModel->setIdAkun((int) ($activeUser['id_akun'] ?? 101));
+            $penyewaModel->setIdAkun((int) $authUser['id_akun']);
 
             $idLapangan = (int) ($payload['id_lapangan'] ?? 1);
             $tanggalMain = (string) ($payload['tanggal_main'] ?? '');

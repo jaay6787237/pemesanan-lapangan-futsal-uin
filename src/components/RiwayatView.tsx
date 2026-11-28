@@ -26,8 +26,11 @@ export function RiwayatView({
   onOpenProfileModal,
 }: RiwayatViewProps) {
   const [filter, setFilter] = useState<'all' | ReservationStatus>('all');
-  const activeReservation = state.reservations.find((r) => r.statusReservasi === 'aktif');
-  const filtered = state.reservations.filter((r) =>
+  const userReservations = state.reservations.filter(
+    (r) => !state.authSession || r.penyewa.toLowerCase() === state.authSession.nama.toLowerCase()
+  );
+  const activeReservation = userReservations.find((r) => r.statusReservasi === 'aktif');
+  const filtered = userReservations.filter((r) =>
     filter === 'all' ? true : r.statusReservasi === filter
   );
 

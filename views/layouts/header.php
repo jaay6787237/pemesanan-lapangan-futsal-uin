@@ -125,7 +125,9 @@ $authRole = (string) ($sessionAuthUser['role'] ?? '');
                     </a>
                     <a href="/riwayat" class="px-4 py-2 rounded-full text-sm transition-all whitespace-nowrap flex items-center gap-2 <?= $activeView === 'riwayat' ? 'bg-uin-green text-white font-semibold shadow-sm' : 'font-medium text-slate-600 hover:text-uin-black' ?>">
                         <span>Riwayat &amp; E-Ticket</span>
-                        <span id="nav-badge-count" class="px-2 py-0.5 text-[11px] font-extrabold bg-uin-gold text-uin-black rounded-full leading-none tabular-nums"><?= (int) $activeCount ?></span>
+                        <?php if ($isAuthLoggedIn && $authRole === 'penyewa'): ?>
+                            <span id="nav-badge-count" class="px-2 py-0.5 text-[11px] font-extrabold bg-uin-gold text-uin-black rounded-full leading-none tabular-nums"><?= (int) $activeCount ?></span>
+                        <?php endif; ?>
                     </a>
                     <a href="<?= $authRole === 'admin' ? '/admin/dashboard' : '/admin/login' ?>" class="px-4 py-2 rounded-full text-sm transition-all whitespace-nowrap flex items-center gap-1.5 <?= ($activeView === 'admin' || $activeView === 'admin_dashboard') ? 'bg-uin-black text-uin-gold font-bold shadow-sm' : 'font-medium text-slate-600 hover:text-uin-black' ?>">
                         <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
@@ -168,7 +170,9 @@ $authRole = (string) ($sessionAuthUser['role'] ?? '');
             </a>
             <a href="/riwayat" class="flex items-center justify-between px-4 py-2.5 rounded-xl text-sm <?= $activeView === 'riwayat' ? 'font-semibold bg-uin-green text-white' : 'font-medium text-slate-700 hover:bg-slate-100' ?>">
                 <span>Riwayat &amp; E-Ticket</span>
-                <span class="px-2 py-0.5 text-xs font-bold bg-uin-gold text-uin-black rounded-full tabular-nums"><?= (int) $activeCount ?></span>
+                <?php if ($isAuthLoggedIn && $authRole === 'penyewa'): ?>
+                    <span class="px-2 py-0.5 text-xs font-bold bg-uin-gold text-uin-black rounded-full tabular-nums"><?= (int) $activeCount ?></span>
+                <?php endif; ?>
             </a>
             <div class="pt-2 border-t border-slate-100 flex gap-2">
                 <a href="<?= $authRole === 'admin' ? '/admin/dashboard' : '/admin/login' ?>" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-uin-black text-uin-gold text-center">
