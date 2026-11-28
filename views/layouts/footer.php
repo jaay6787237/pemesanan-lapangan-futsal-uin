@@ -1,12 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
-use App\Config\Database;
-
-$dbInstance = Database::getInstance();
-$dbStatusLabel = $dbInstance->getConnectionStatusLabel();
-$isNeonLive = $dbInstance->isNeonConnected();
 ?>
     </main>
 
@@ -51,12 +45,8 @@ $isNeonLive = $dbInstance->isNeonConnected();
                     </ul>
                 </div>
             </div>
-            <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <div class="pt-6 text-center text-xs text-slate-400">
                 <p>&copy; 2026 Futsal UIN Raden Intan Lampung. Seluruh hak cipta dilindungi.</p>
-                <a href="/api/db-status" class="inline-flex items-center gap-2 font-medium <?= $isNeonLive ? 'text-emerald-400 hover:text-emerald-300' : 'text-amber-300 hover:text-amber-200' ?> transition-colors">
-                    <i data-lucide="database" class="w-3.5 h-3.5"></i>
-                    <span><?= htmlspecialchars($dbStatusLabel, ENT_QUOTES, 'UTF-8') ?></span>
-                </a>
             </div>
         </div>
     </footer>

@@ -2,7 +2,7 @@
   "version": 2,
   "framework": null,
   "installCommand": "true",
-  "buildCommand": "mkdir -p dist/assets/js && cp -r public/assets/js/* dist/assets/js/",
+  "buildCommand": "rm -rf dist && mkdir -p dist/assets/js && cp -r public/assets/js/* dist/assets/js/",
   "outputDirectory": "dist",
   "functions": {
     "api/index.php": {

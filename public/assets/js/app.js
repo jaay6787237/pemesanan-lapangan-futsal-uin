@@ -4,13 +4,29 @@
 (function () {
     const root = document.getElementById('php-booking-root');
 
+    const mobileToggle = document.getElementById('mobile-nav-toggle');
+    const mobileDrawer = document.getElementById('mobile-nav-drawer');
+    if (mobileToggle && mobileDrawer) {
+        mobileToggle.addEventListener('click', () => {
+            const isHidden = mobileDrawer.classList.toggle('hidden');
+            mobileToggle.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        });
+    }
+
     window.showToast = function (title, message, type = 'success') {
         const container = document.getElementById('toast-container');
         if (!container) return;
         const borderClass = type === 'error' ? 'border-red-500' : type === 'warning' ? 'border-amber-500' : 'border-uin-green';
         const el = document.createElement('div');
         el.className = `pointer-events-auto p-4 rounded-2xl border border-slate-200 ${borderClass} bg-white shadow-xl`;
-        el.innerHTML = `<p class="text-xs font-extrabold text-uin-black">${title}</p><p class="text-xs text-slate-600 mt-1">${message}</p>`;
+        const titleEl = document.createElement('p');
+        titleEl.className = 'text-xs font-extrabold text-uin-black';
+        titleEl.textContent = String(title || '');
+        const msgEl = document.createElement('p');
+        msgEl.className = 'text-xs text-slate-600 mt-1';
+        msgEl.textContent = String(message || '');
+        el.appendChild(titleEl);
+        el.appendChild(msgEl);
         container.appendChild(el);
         setTimeout(() => el.remove(), 3800);
     };
@@ -147,19 +163,48 @@
         }
 
         const durasi = selectedSlots.length;
+        let baseCost = 0;
+        let discountAmt = 0;
+        let maintenanceFee = 0;
         let courtCost = 0;
         if (activeCourt && durasi > 0) {
-            const base = Number(activeCourt.hargaPerJam) * durasi;
+            baseCost = Number(activeCourt.hargaPerJam) * durasi;
             if (activeCourt.jenis === 'vinyl') {
-                courtCost = base - Math.round(base * (Number(activeCourt.diskonPersen || 10) / 100));
+                discountAmt = Math.round(baseCost * (Number(activeCourt.diskonPersen || 10) / 100));
+                courtCost = baseCost - discountAmt;
             } else {
-                courtCost = base + Number(activeCourt.biayaPerawatan || 15000);
+                maintenanceFee = Number(activeCourt.biayaPerawatan || 15000);
+                courtCost = baseCost + maintenanceFee;
             }
         }
         let gearCost = 0;
+        const gearRows = [];
         equipment.forEach((item) => {
-            gearCost += (gearQty[item.id_perlengkapan] || 0) * Number(item.harga_sewa);
+            const q = gearQty[item.id_perlengkapan] || 0;
+            if (q > 0) {
+                const sub = q * Number(item.harga_sewa);
+                gearCost += sub;
+                gearRows.push(`<div class="flex justify-between text-slate-600"><span>${item.nama} (&times;${q})</span><span class="font-semibold tabular-nums">${formatRupiah(sub)}</span></div>`);
+            }
         });
+
+        const breakdownEl = document.getElementById('summary-cost-breakdown');
+        if (breakdownEl) {
+            if (durasi === 0) {
+                breakdownEl.innerHTML = '<p class="text-xs text-slate-500">Pilih minimal 1 slot jam untuk melihat rincian tarif otomatis.</p>';
+            } else {
+                const lines = [
+                    `<div class="flex justify-between text-slate-700"><span>${activeCourt ? activeCourt.nama : 'Lapangan'} (${durasi} jam)</span><span class="font-bold tabular-nums">${formatRupiah(baseCost)}</span></div>`
+                ];
+                if (discountAmt > 0) {
+                    lines.push(`<div class="flex justify-between text-uin-green"><span>Diskon Vinyl (${Number(activeCourt?.diskonPersen || 10)}%)</span><span class="font-bold tabular-nums">-${formatRupiah(discountAmt)}</span></div>`);
+                }
+                if (maintenanceFee > 0) {
+                    lines.push(`<div class="flex justify-between text-slate-600"><span>Biaya Perawatan Rumput</span><span class="font-semibold tabular-nums">+${formatRupiah(maintenanceFee)}</span></div>`);
+                }
+                breakdownEl.innerHTML = lines.concat(gearRows).join('');
+            }
+        }
 
         const totalEl = document.getElementById('summary-grand-total');
         if (totalEl) totalEl.textContent = formatRupiah(courtCost + gearCost);

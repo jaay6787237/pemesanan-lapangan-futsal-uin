@@ -32,7 +32,7 @@ declare(strict_types=1);
                     type="text"
                     required
                     autocomplete="username"
-                    placeholder="Contoh: admin_uin"
+                    placeholder="Masukkan username admin"
                     class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-uin-black focus:border-uin-black transition-shadow"
                 >
             </div>
@@ -77,16 +77,4 @@ declare(strict_types=1);
             <i data-lucide="shield-check" class="w-4 h-4"></i>
         </button>
     </form>
-
-    <div class="pt-4 border-t border-slate-200 space-y-2.5">
-        <p class="text-xs text-slate-500">Pengujian akses cepat untuk Administrator:</p>
-        <button
-            type="button"
-            onclick="fillDemoAdmin()"
-            class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-uin-black text-xs font-bold transition-colors flex items-center justify-center gap-2"
-        >
-            <i data-lucide="key" class="w-3.5 h-3.5 text-uin-green"></i>
-            <span>Isi Akun Demo Admin (@admin_uin)</span>
-        </button>
-    </div>
 </div>

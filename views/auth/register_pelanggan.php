@@ -43,7 +43,7 @@ declare(strict_types=1);
                         type="text"
                         required
                         pattern="[A-Za-z0-9_]{4,30}"
-                        placeholder="fajar_uin"
+                        placeholder="Masukkan username"
                         class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-uin-green focus:border-uin-green"
                     >
                 </div>

@@ -24,7 +24,7 @@ declare(strict_types=1);
                     type="text"
                     required
                     autocomplete="username"
-                    placeholder="Contoh: sohib_futsal"
+                    placeholder="Masukkan username"
                     class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-uin-green focus:border-uin-green transition-shadow"
                 >
             </div>
@@ -72,16 +72,4 @@ declare(strict_types=1);
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </button>
     </form>
-
-    <div class="pt-4 border-t border-slate-200 space-y-2.5">
-        <p class="text-xs text-slate-500">Ingin mencoba langsung tanpa mendaftar?</p>
-        <button
-            type="button"
-            onclick="fillDemoPelanggan()"
-            class="w-full py-2.5 px-4 rounded-xl border border-uin-green/35 bg-uin-greenLight/70 hover:bg-uin-greenLight text-uin-green text-xs font-bold transition-colors flex items-center justify-center gap-2"
-        >
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span>Isi Akun Demo Pelanggan (@sohib_futsal)</span>
-        </button>
-    </div>
 </div>

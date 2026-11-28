@@ -317,7 +317,20 @@ final class Reservasi extends BaseModel
     private function generateKodeBooking(): string
     {
         $all = $this->findAll();
-        $num = 90 + count($all);
-        return sprintf('RSV-%s-%03d', date('Y'), $num);
+        $maxSeq = 90;
+        foreach ($all as $row) {
+            $id = (int) ($row['id_reservasi'] ?? 0);
+            if ($id + 90 > $maxSeq) {
+                $maxSeq = $id + 90;
+            }
+        }
+        $num = max($maxSeq, 90 + count($all));
+        $year = date('Y');
+        $candidate = sprintf('RSV-%s-%03d', $year, $num);
+        while ($this->findDetailedByCode($candidate) !== null) {
+            $num++;
+            $candidate = sprintf('RSV-%s-%03d', $year, $num);
+        }
+        return $candidate;
     }
 }

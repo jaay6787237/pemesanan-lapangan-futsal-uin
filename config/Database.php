@@ -81,6 +81,9 @@ final class Database
         if (isset($_ENV[$key]) && $_ENV[$key] !== '') {
             return trim((string) $_ENV[$key], " \t\n\r\0\x0B\"'");
         }
+        if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') {
+            return trim((string) $_SERVER[$key], " \t\n\r\0\x0B\"'");
+        }
         return '';
     }
 
@@ -174,6 +177,7 @@ final class Database
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_TIMEOUT => 5,
             ]);
             $this->driver = 'pgsql';
             $this->fallbackMode = false;

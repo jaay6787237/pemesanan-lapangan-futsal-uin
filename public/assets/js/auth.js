@@ -63,21 +63,6 @@
         });
     }
 
-    // Quick-fill demo credentials
-    window.fillDemoPelanggan = function () {
-        const userEl = document.getElementById('login-pelanggan-username');
-        const passEl = document.getElementById('login-pelanggan-password');
-        if (userEl) userEl.value = 'sohib_futsal';
-        if (passEl) passEl.value = 'Pelanggan2026!';
-    };
-
-    window.fillDemoAdmin = function () {
-        const userEl = document.getElementById('login-admin-username');
-        const passEl = document.getElementById('login-admin-password');
-        if (userEl) userEl.value = 'admin_uin';
-        if (passEl) passEl.value = 'AdminUIN2026!';
-    };
-
     // Submit loading state guard
     document.querySelectorAll('.auth-submit-form').forEach((form) => {
         form.addEventListener('submit', () => {
