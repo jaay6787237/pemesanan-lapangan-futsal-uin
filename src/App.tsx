@@ -43,7 +43,6 @@ import { HomeView } from './components/HomeView';
 import {
   ConfirmCancelModal,
   ETicketModal,
-  PdfReportModal,
   ProfileModal,
 } from './components/Modals';
 import { PelangganDashboardView } from './components/PelangganDashboardView';
@@ -100,7 +99,6 @@ export default function App() {
   const [modalTicket, setModalTicket] = useState<ReservationRecord | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [cancelKode, setCancelKode] = useState<string | null>(null);
-  const [pdfModalOpen, setPdfModalOpen] = useState(false);
 
   const notify = useCallback(
     (title: string, message: string, type: 'success' | 'error' | 'warning' = 'success') => {
@@ -688,7 +686,6 @@ export default function App() {
             onUpdateCourt={handleUpdateCourt}
             onAdjustStock={handleAdjustStock}
             onExportCsv={handleExportCsv}
-            onExportPdf={() => setPdfModalOpen(true)}
             onLogout={handleLogout}
           />
         )}
@@ -801,11 +798,6 @@ export default function App() {
         kodeBooking={cancelKode}
         onClose={() => setCancelKode(null)}
         onConfirm={handleConfirmCancel}
-      />
-      <PdfReportModal
-        isOpen={pdfModalOpen}
-        reservations={arenaState.reservations}
-        onClose={() => setPdfModalOpen(false)}
       />
     </div>
   );

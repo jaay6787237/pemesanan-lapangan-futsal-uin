@@ -95,33 +95,20 @@ export function AuthPortalView({
           <div
             role="tablist"
             aria-label="Pilih Portal Autentikasi"
-            className="grid grid-cols-3 gap-1 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/70"
+            className="grid grid-cols-2 gap-1 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/70"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'login_pelanggan'}
+              aria-selected={mode !== 'login_admin'}
               onClick={() => onChangeMode('login_pelanggan')}
               className={`py-2.5 px-1.5 sm:px-2.5 rounded-xl text-[11px] sm:text-sm text-center leading-tight transition-all sm:whitespace-nowrap ${
-                mode === 'login_pelanggan'
+                mode !== 'login_admin'
                   ? 'bg-[#146B3A] text-white font-bold shadow-sm'
                   : 'font-semibold text-slate-600 hover:text-[#0B0F0D]'
               }`}
             >
               Sign In Pelanggan
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register_pelanggan'}
-              onClick={() => onChangeMode('register_pelanggan')}
-              className={`py-2.5 px-1.5 sm:px-2.5 rounded-xl text-[11px] sm:text-sm text-center leading-tight transition-all sm:whitespace-nowrap ${
-                mode === 'register_pelanggan'
-                  ? 'bg-[#146B3A] text-white font-bold shadow-sm'
-                  : 'font-semibold text-slate-600 hover:text-[#0B0F0D]'
-              }`}
-            >
-              Daftar Pelanggan
             </button>
             <button
               type="button"

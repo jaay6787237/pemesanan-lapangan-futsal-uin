@@ -14,7 +14,6 @@ use App\Models\LapanganVinyl;
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <a href="/admin/export-csv" class="px-4 py-2.5 rounded-xl bg-white text-uin-black font-bold text-xs sm:text-sm">Export CSV</a>
-                <a href="/admin/export-pdf" target="_blank" class="px-4 py-2.5 rounded-xl bg-uin-green text-white font-bold text-xs sm:text-sm">Export PDF</a>
             </div>
         </div>
     </div>

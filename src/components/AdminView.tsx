@@ -3,7 +3,6 @@ import {
   BarChart3,
   CalendarCheck,
   FileSpreadsheet,
-  FileText,
   LogOut,
   PackageCheck,
   Search,
@@ -29,7 +28,6 @@ interface AdminViewProps {
   ) => void;
   onAdjustStock: (eqId: number, delta: number) => void;
   onExportCsv: () => void;
-  onExportPdf: () => void;
   onLogout: () => void;
 }
 
@@ -41,7 +39,6 @@ export function AdminView({
   onUpdateCourt,
   onAdjustStock,
   onExportCsv,
-  onExportPdf,
   onLogout,
 }: AdminViewProps) {
   const [activeTab, setActiveTab] = useState<'reservasi' | 'pengguna' | 'lapangan' | 'perlengkapan'>('reservasi');
@@ -85,14 +82,6 @@ export function AdminView({
               >
                 <FileSpreadsheet className="w-4 h-4 text-[#146B3A]" />
                 <span>Export CSV</span>
-              </button>
-              <button
-                type="button"
-                onClick={onExportPdf}
-                className="px-4 py-2.5 rounded-xl bg-[#146B3A] hover:bg-[#0D4A28] text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 border border-emerald-500/30 whitespace-nowrap"
-              >
-                <FileText className="w-4 h-4 text-[#F2D624]" />
-                <span>Export PDF</span>
               </button>
               <button
                 type="button"

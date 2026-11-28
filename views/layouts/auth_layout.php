@@ -99,14 +99,10 @@ $flash = $flash ?? null;
             </div>
             <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
                 <!-- Mode Switcher Segmented Control -->
-                <div role="tablist" aria-label="Pilih Portal Autentikasi" class="grid grid-cols-3 gap-1 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/70">
+                <div role="tablist" aria-label="Pilih Portal Autentikasi" class="grid grid-cols-2 gap-1 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/70">
                     <a href="/login"
-                       class="py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm text-center leading-tight transition-all sm:whitespace-nowrap <?= $activeAuthMode === 'login_pelanggan' ? 'bg-uin-green text-white font-bold shadow-sm' : 'font-semibold text-slate-600 hover:text-uin-black' ?>">
+                       class="py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm text-center leading-tight transition-all sm:whitespace-nowrap <?= $activeAuthMode !== 'login_admin' ? 'bg-uin-green text-white font-bold shadow-sm' : 'font-semibold text-slate-600 hover:text-uin-black' ?>">
                         Sign In Pelanggan
-                    </a>
-                    <a href="/register"
-                       class="py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm text-center leading-tight transition-all sm:whitespace-nowrap <?= $activeAuthMode === 'register_pelanggan' ? 'bg-uin-green text-white font-bold shadow-sm' : 'font-semibold text-slate-600 hover:text-uin-black' ?>">
-                        Daftar Pelanggan
                     </a>
                     <a href="/admin/login"
                        class="py-2.5 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-sm text-center leading-tight transition-all sm:whitespace-nowrap <?= $activeAuthMode === 'login_admin' ? 'bg-uin-black text-uin-gold font-bold shadow-sm' : 'font-semibold text-slate-600 hover:text-uin-black' ?>">
